@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Propositions de Formation - IFEC</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="text-slate-800 font-sans">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function App() {
+      const [view, setView] = useState('dashboard');
+      const [proposals, setProposals] = useState([]);
+      const [editingId, setEditingId] = useState(null);
+
+      useEffect(() => {
+        const saved = localStorage.getItem('trainingProposals');
+        if (saved) {
+          const parsedData = JSON.parse(saved);
+          setProposals(parsedData);
+          
+          // Téléchargement automatique de la sauvegarde à l'ouverture
+          if (parsedData.length > 0) {
+            setTimeout(() => {
+              const blob = new Blob([JSON.stringify(parsedData, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = 'sauvegarde.json';
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+            }, 1000); // Léger délai pour s'assurer du chargement
+          }
+        }
+      }, []);
+
+      useEffect(() => {
+        localStorage.setItem('trainingProposals', JSON.stringify(proposals));
+      }, [proposals]);
+
+      const handleSaveProposal = (proposalData) => {
+        if (editingId) {
+          setProposals(proposals.map(p => p.id === editingId ? { ...proposalData, id: editingId, updatedAt: new Date().toISOString() } : p));
+        } else {
+          setProposals([...proposals, { ...proposalData, id: Date.now().toString(), createdAt: new Date().toISOString() }]);
+        }
+        setView('dashboard');
+        setEditingId(null);
+      };
+
+      const handleEdit = (id) => { setEditingId(id); setView('form'); };
+
+      const handleDelete = (id) => {
+        if (window.confirm('Êtes-vous sûr de vouloir supprimer cette proposition ?')) setProposals(proposals.filter(p => p.id !== id));
+      };
+
+      const handleExportJSON = (selectedIds) => {
+        if (!selectedIds || selectedIds.length === 0) return alert('Veuillez sélectionner au moins une proposition à sauvegarder.');
+        const itemsToExport = proposals.filter(p => selectedIds.includes(p.id));
+        if (itemsToExport.length === 0) return alert('Aucune donnée à sauvegarder.');
+        
+        const blob = new Blob([JSON.stringify(itemsToExport, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'sauvegarde.json';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      };
+
+      const handleExportCSV = (selectedIds) => {
+        if (!selectedIds || selectedIds.length === 0) return alert('Veuillez sélectionner au moins une proposition à exporter.');
+        const itemsToExport = proposals.filter(p => selectedIds.includes(p.id));
+        if (itemsToExport.length === 0) return alert('Aucune donnée à exporter.');
+        
+        const headers = Object.keys(itemsToExport[0]).filter(k => k !== 'id');
+        const csvRows = [headers.join(';')]; 
+        for (const row of itemsToExport) {
+          const values = headers.map(header => `"${('' + (row[header] || '')).replace(/"/g, '""')}"`);
+          csvRows.push(values.join(';'));
+        }
+        
+        const blob = new Blob(["\ufeff" + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `export_analyse_formations_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      };
+
+      return (
+        <div className="min-h-screen text-slate-800 font-sans pb-12 bg-gradient-to-br from-[#5855A5]/5 via-slate-50 to-[#37C2A9]/10 relative">
+          <div className="absolute inset-0 pointer-events-none z-0" style={{ backgroundImage: 'radial-gradient(#5855A5 1px, transparent 1px)', backgroundSize: '30px 30px', opacity: 0.05 }}></div>
+          
+          <div className="relative z-10">
+            <header className="bg-white/90 backdrop-blur-sm shadow-sm border-b border-slate-200 p-4 sticky top-0 z-20">
+              <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4">
+                  <img 
+                    src="Institut de formation.jpg" 
+                    alt="Logo SeGEC IFEC" 
+                    className="h-14 w-auto object-contain"
+                    onError={(e) => { e.target.onerror = null; e.target.src = "https://placehold.co/250x60/ffffff/5855A5?text=IFEC+Enseignement+Catholique"; }} 
+                  />
+                  <div className="h-8 w-px bg-slate-200 hidden md:block"></div>
+                  <h1 className="text-xl md:text-2xl font-bold text-[#5855A5] flex items-center gap-2">
+                    <i className="fa-solid fa-book-open text-2xl text-[#37C2A9] hidden md:block"></i>
+                    Propositions de Formation
+                  </h1>
+                </div>
+                
+                <img 
+                  src="https://www.ce1dsciences.be/web/image/1934-7ee57b07/g287.png" 
+                  alt="Partenaire" 
+                  className="h-12 md:h-16 w-auto object-contain drop-shadow-sm"
+                />
+              </div>
+            </header>
+            <main className="max-w-6xl mx-auto p-4 py-8">
+              {view === 'dashboard' ? (
+                <Dashboard proposals={proposals} onNew={() => { setEditingId(null); setView('form'); }} onEdit={handleEdit} onDelete={handleDelete} onExportCSV={handleExportCSV} onExportJSON={handleExportJSON} />
+              ) : (
+                <ProposalForm initialData={editingId ? proposals.find(p => p.id === editingId) : null} onSave={handleSaveProposal} onCancel={() => { setView('dashboard'); setEditingId(null); }} />
+              )}
+            </main>
+          </div>
+        </div>
+      );
+    }
+
+    function Dashboard({ proposals, onNew, onEdit, onDelete, onExportCSV, onExportJSON }) {
+      const [selectedIds, setSelectedIds] = useState([]);
+
+      const handleSelectAll = () => { setSelectedIds(selectedIds.length === proposals.length ? [] : proposals.map(p => p.id)); };
+      const toggleSelection = (id) => { setSelectedIds(prev => prev.includes(id) ? prev.filter(sId => sId !== id) : [...prev, id]); };
+      const formatDate = (dateString) => {
+        if (!dateString) return '-';
+        return new Date(dateString).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      };
+
+      return (
+        <div className="space-y-8">
+          <div className="flex flex-col md:flex-row justify-between md:items-end gap-4">
+            <div>
+              <h2 className="text-xl font-semibold text-slate-800">Tableau de bord</h2>
+              <p className="text-slate-500">Gérez et consultez les propositions de formation pour l'année prochaine.</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button onClick={() => onExportJSON(selectedIds)} className="flex items-center gap-2 bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors shadow-sm">
+                <i className="fa-solid fa-download text-lg text-[#5855A5]"></i> <span className="hidden md:inline">Sauvegarder PC {selectedIds.length > 0 && `(${selectedIds.length})`}</span><span className="md:hidden">Sauvegarder</span>
+              </button>
+              <button onClick={() => onExportCSV(selectedIds)} className="flex items-center gap-2 bg-white border border-slate-300 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors shadow-sm" title="Générer un fichier lisible par Excel">
+                <i className="fa-solid fa-file-csv text-lg text-[#109D4C]"></i> <span className="hidden md:inline">Export Excel {selectedIds.length > 0 && `(${selectedIds.length})`}</span><span className="md:hidden">CSV</span>
+              </button>
+              <button onClick={onNew} className="flex items-center gap-2 bg-[#5855A5] text-white px-4 py-2 rounded-lg hover:bg-[#5855A5]/90 transition-colors shadow-sm">
+                <i className="fa-solid fa-plus-circle text-lg"></i> Nouvelle proposition
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            {proposals.length === 0 ? (
+              <div className="p-12 text-center text-slate-500 flex flex-col items-center">
+                <i className="fa-solid fa-book-open text-[48px] text-slate-300 mb-4"></i>
+                <p className="text-lg">Aucune proposition encodée pour le moment.</p>
+                <p className="text-sm mt-1 mb-4">Cliquez sur "Nouvelle proposition" pour commencer.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                      <th className="p-4 w-12 text-center"><input type="checkbox" checked={proposals.length > 0 && selectedIds.length === proposals.length} onChange={handleSelectAll} className="w-4 h-4 text-[#5855A5] focus:ring-[#5855A5] border-slate-300 rounded cursor-pointer" /></th>
+                      <th className="p-4 font-medium">Intitulé</th>
+                      <th className="p-4 font-medium">Thématique</th>
+                      <th className="p-4 font-medium">Date d'encodage</th>
+                      <th className="p-4 font-medium">Dernière modification</th>
+                      <th className="p-4 font-medium text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {proposals.map(p => (
+                      <tr key={p.id} className={`border-b border-slate-100 hover:bg-slate-50 transition-colors ${selectedIds.includes(p.id) ? 'bg-[#5855A5]/5' : ''}`}>
+                        <td className="p-4 text-center"><input type="checkbox" checked={selectedIds.includes(p.id)} onChange={() => toggleSelection(p.id)} className="w-4 h-4 text-[#5855A5] focus:ring-[#5855A5] border-slate-300 rounded cursor-pointer" /></td>
+                        <td className="p-4 font-medium text-[#5855A5]">{p.intitule || '(Sans titre)'}</td>
+                        <td className="p-4 text-sm text-slate-600">{p.thematique}</td>
+                        <td className="p-4 text-sm text-slate-500">{formatDate(p.createdAt)}</td>
+                        <td className="p-4 text-sm text-slate-500">{p.updatedAt ? formatDate(p.updatedAt) : '-'}</td>
+                        <td className="p-4 text-right whitespace-nowrap">
+                          <button onClick={() => onEdit(p.id)} className="p-2 text-slate-400 hover:text-[#37C2A9] transition-colors" title="Modifier"><i className="fa-solid fa-pen text-lg"></i></button>
+                          <button onClick={() => onDelete(p.id)} className="p-2 text-slate-400 hover:text-[#A6245F] transition-colors" title="Supprimer"><i className="fa-solid fa-trash text-lg"></i></button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mt-8">
+            <div className="p-6 border-b border-slate-100 bg-[#5855A5]/5">
+              <h3 className="text-xl font-bold text-[#5855A5] flex items-center gap-3">
+                <i className="fa-solid fa-circle-play text-[#37C2A9]"></i> Tutoriel d'utilisation
+              </h3>
+              <p className="text-sm text-slate-600 mt-2">
+                Découvrez dans cette courte vidéo comment naviguer et utiliser cet outil pour encoder facilement vos propositions de formation.
+              </p>
+            </div>
+            <div className="p-4 md:p-8 bg-slate-50 flex justify-center">
+              <video 
+                src="Enregistrement 2026-03-12 133926.mp4" 
+                className="w-full max-w-4xl rounded-lg shadow-md border border-slate-300 bg-black" 
+                controls 
+                loop 
+                autoPlay 
+                muted
+              >
+                Votre navigateur ne prend pas en charge la lecture de cette vidéo.
+              </video>
+            </div>
+          </div>
+
+        </div>
+      );
+    }
+
+    const orientationsData = {
+      "01. Approche évolutive": ["1. Mise en œuvre de l'approche évolutive de prise en charge de la difficulté", "2. Pratiques de différenciation pédagogique au service des besoins d'apprentissage", "3. Fondements et mise en œuvre de la différenciation didactique", "4. Dossier d'accompagnement de l'élève", "5. Outils pour créer de la motivation et un climat propice", "6. Orientations méthodologiques pour soutenir la mobilisation", "7. Mise en œuvre du PIA"],
+      "02. Accrochage scolaire": ["8. Compréhension et prévention du décrochage scolaire"],
+      "03. Enseignement qualifiant (PEQ)": ["9. Enseignement qualifiant : vision, orientations, ressources", "10. Apprentissage modulaire (PEQ)", "11. Différenciation dans le PEQ", "12. Dispositifs de remédiation structurelle dans le PEQ", "13. Évaluation au service des apprentissages au sein du PEQ", "14. Dossier d'apprentissage au sein du PEQ", "15. Articulation entre cours généraux et cours techniques/pratiques", "16. Articulation de la 3e année avec le PEQ"],
+      "04. Éducation au(x) choix (Orientation)": ["17. Éducation au(x) choix au sein du PEQ", "18. Éducation au(x) choix et approche éducative de l'orientation", "19. Démarches et outils d'éducation au(x) choix (transversale)", "20. Éducation au(x) choix dans la discipline/secteur", "21. Formation référent Education au(x) choix", "22. Dispositifs contextualisés pour l'insertion professionnelle en alternance"],
+      "05. Approche critique et réflexive": ["23. Mesure de l'impact de mes pratiques professionnelles", "24. Exercice de mon métier/ma fonction au sein de l'école", "25. Développement de la réflexivité collective et des pratiques collaboratives", "26. Réflexivité au sein de mon école (transversale)", "27. Le portfolio, support réflexif"],
+      "06. Pratiques collaboratives et intelligence collective": ["28. Faire équipe : un enjeu", "29. COenseignement - COintervention", "30. Collaboration avec des acteurs externes", "31. Temps collaboratifs en école", "32. Continuité pédagogique et éducative", "33. Continuum didactique", "34. Outils d'intelligence collective", "35. Leadership de la direction au service du travail collaboratif", "36. Communication interne au service du travail collaboratif", "37. Climat de confiance et de solidarité", "38. Partenariat Ecole/Famille"],
+      "07. Référentiels et programmes": ["39. L'immersion (stage) - Entr'Apprendre", "40. Appropriation et mise en œuvre des programmes", "41. Décloisonnement des apprentissages", "42. Pilotage pédagogique de l'implantation des programmes"],
+      "08. Inégalités scolaires et discriminations": ["43. Pratiques d'enseignement pour réduire les inégalités", "44. Lutte contre les inégalités et discriminations (comprendre et agir)", "45. La Maternelle: développer le langage oral", "46. La Maternelle: lever les malentendus sociocognitifs", "47. La Maternelle: transitions famille-école"],
+      "09. Français langue d'apprentissage / FLSco": ["48. Politique FLSco au sein de l'établissement", "49. Mise en œuvre du FLA/FLSco et Daspa", "50. La diversité linguistique: ressource éducative", "51. Outils didactiques pour les divers profils langagiers", "52. Formation référents FLSCO", "53. Outils didactiques FLSCO dans le programme disciplinaire"],
+      "10. École inclusive": ["54. Accompagnement des équipes vers l'inclusion", "55. Vers l'Ecole inclusive: un enjeu pour mon école", "56. Protocoles dans mon pôle territorial", "57. Pyramide d'intervention", "58. Les programmes au service d'une Ecole inclusive", "59. Aménagements raisonnables", "60. Troubles d'apprentissage et handicaps", "61. Approche TEACCH", "62. Formation de formateurs (autisme)", "63. Pratiques d'évaluation pour besoins spécifiques", "64. Collaboration et partenariats au sein du pôle"],
+      "11. Transition socio-écologique": ["65. Transition socio-écologique et projet éducatif", "66. Transition socio-écologique au regard des programmes", "67. Transition socio-écologique au cœur de mon école", "68. Formation référent Education relative à l'environnement"],
+      "12. Fonctions ou missions spécifiques": ["69. Formation de base des référents", "70. Soutien des enseignants stagiaires (maîtres de stage)", "71. Formation référent PECA", "72. Dimension FMTTN dans les programmes", "73. Immersion linguistique", "74. Aspects juridiques, administratifs et déontologiques", "75. Communication interne et externe (sélection/promotion)"],
+      "13. Fonctions de sélection et de promotion": ["76. Gestion administrative, financière et matérielle", "77. Gestion humaine et compétences", "78. Gestion de situations de crise", "79. Exercice du leadership", "80. Coordination du projet de pôle territorial", "81. Mise en œuvre du contrat d'objectifs", "82. Vision, missions, valeurs", "83. Positionnement dans l'environnement socio-culturel", "84. Formation spécifique de promotion/sélection", "85. Intégration des novices"],
+      "14. Insertion professionnelle des novices": ["86. Formation référent enseignants novices", "87. Évaluation au service des apprentissages (transversale)"],
+      "15. Évaluation au service des apprentissages": ["88. Démarches et outils d'évaluation (programmes)", "89. Épreuves d'évaluation sommative", "90. Auto-évaluation", "91. Apprentissage auto-régulé", "92. Monitorage au service de l'évaluation formative", "93. Utilisation du portfolio par les élèves", "94. Évaluation à distance", "95. Le Conseil de classe"],
+      "16. Dimension démocratique et citoyenne": ["96. Projets et règlements de l'établissement", "97. Éducation à la philosophie et à la citoyenneté (EPC)", "98. Débat et argumentation", "99. Démocratie scolaire", "100. Commémorations et célébrations", "101. Développement de l'autonomie de l'élève", "102. Pluralité des cultures et convictions", "103. Solidarité et coopération", "104. Exploration de l'histoire personnelle", "105. EPC dans la discipline/le secteur", "106. Formation référent Education aux médias", "107. Éducation aux médias dans la discipline/secteur", "108. Mobilisation autour du contrat d'objectifs", "109. Vision commune"],
+      "17. Pilotage et leadership": ["110. Conduite de projets", "111. Nouveau directeur au service du contrat d'objectifs", "112. Mise en œuvre du contrat d'objectifs dans mon école", "113. Formation des délégués au mécanisme de soutien", "114. Plan de formation", "115. Portfolio comme outil de développement", "116. Leadership au sein de l'équipe éducative", "117. Vision systémique et stratégique"],
+      "18. Climat scolaire positif": ["118. Outils de connaissance de soi et des autres", "119. Communication bienveillante et ajustée", "120. Stratégies d'équipe pour un climat positif", "121. Harcèlement: identifier, prévenir et agir", "122. Améliorer le cadre de vie", "123. Gestion des comportements difficiles", "124. Améliorer l'estime de soi", "125. Gestion du bien-être en classe", "126. Justice scolaire", "127. EVRAS dans les programmes", "128. Projets EVRAS", "129. Formation référent Evras"],
+      "19. Transition numérique": ["130. Outils numériques pour communication et collaboration", "131. Intégration des outils numériques dans les apprentissages", "132. Outils numériques au profit de l'évaluation", "133. Différenciation via le numérique", "134. Outils numériques pour le projet personnel", "135. Espace Numérique de travail (ENT)", "136. Outils numériques de gestion", "137. Formation de référents numériques", "138. Stratégie numérique"]
+    };
+
+    const intitulesDetailsData = {
+      "1. Mise en œuvre de l'approche évolutive de prise en charge de la difficulté": "1. Intégrer la philosophie et les finalités de l'approche évolutive dans le contexte spécifique de l'école\n2. S'approprier et mettre en oeuvre les principes conceptuels et pédagogiques de l'approche évolutive tels qu'ils se concrétisent dans les orientations méthodologiques des programmes de l'enseignement catholique\n3. Identifier les ressources réseau disponibles, notamment en matière d'outillage pédagogique",
+      "2. Pratiques de différenciation pédagogique au service des besoins d'apprentissage": "1. Mettre en œuvre des outils pédagogiques permettant la différenciation (dans la classe, via l'accompagnement personnalisé et des dispositifs spécifiques complémentaires)\n2. Après expérimentation, partager sur l'adaptabilité de l'outillage utilisé et l'ajuster aux pratiques\n3. Identifier et mettre en œuvre en contexte les conditions favorables au développement des pratiques de différenciation pédagogique",
+      "3. Fondements et mise en œuvre de la différenciation didactique": "1. Identifier dans les orientations méthodologiques des programmes du réseau de la discipline / du secteur XXX la dimension de différenciation didactique et les modalités de mise en œuvre\n2. Concevoir et expérimenter des dispositifs de différenciation didactique en référence aux attendus et orientations énoncés dans les programmes\n3. Analyser les effets et l'impact de ces dispositifs sur les apprentissages en contexte\n4. Partager ses pratiques de différenciation didactique avec des collègues de la même discipline/du même secteur",
+      "4. Dossier d'accompagnement de l'élève": "1. Mettre en œuvre la méthodologie et les outils pédagogiques relatifs au dossier d'accompagnement de l'élève\n2. Apprendre à relever des indices des difficultés rencontrées par l'élève (à partir de la pyramide de prise en charge des difficultés)\n3. Identifier et mettre en œuvre les conditions favorables à l'utilisation du dossier de l'élève, dans une démarche d'équipe",
+      "5. Outils pour créer de la motivation et un climat propice": "1. Construire et mettre en œuvre en contexte des dispositifs et des outils pédagogiques pour travailler avec un groupe classe les dimensions d'entraide, de responsabilité, de coopération et pour développer chez les élèves la motivation, l'autonomie, la résilience...\n2. Identifier et mettre en œuvre des modalités de mesure de l'efficacité de ces dispositifs et outils\n3. Partager avec ses collègues sur l'impact et les effets de ces outils",
+      "6. Orientations méthodologiques pour soutenir la mobilisation": "1. Concevoir des dispositifs d'apprentissage mobilisant les élèves, en référence aux orientations méthodologiques des programmes\n2. Explorer et mettre en œuvre en contexte des outils diversifiés qui suscitent la participation active des élèves\n3. Etablir les bases de la création et du suivi d'une démarche qui développe les compétences (engagement, curiosité, citoyenneté...)\n4. Formaliser les démarches et ressources qui permettent de créer pour les élèves des expériences positives",
+      "7. Mise en œuvre du PIA": "1. Intégrer la philosophie et les finalités du PIA dans le contexte spécifique de l'école\n2. Définir le cadre d'un PIA porteur de sens pour tous les acteurs de l'école (enseignants, élèves, parents)\n3. Identifier et mettre en œuvre en contexte les conditions favorables au développement d'une dynamique de suivi rapproché des élèves à l'aide du PIA",
+      "8. Compréhension et prévention du décrochage scolaire": "1. Intégrer la philosophie et les finalités de l'accrochage scolaire dans le contexte spécifique de l'école\n2. Identifier les ressources de soutien internes au réseau/ à l'école\n3. S'approprier et mettre en oeuvre l'outillage conceptuel et méthodologique mis à disposition par le réseau\n4. Construire une démarche d'analyse des situations de décrochage et d'accrochage scolaire dans son école\n5. Mettre en œuvre les outils de l'entretien motivationnel\n6. Apprendre à construire une relation partenariale avec les structures d'accompagnement proches de son école\n7. Elaborer, mettre en oeuvre et évaluer des projets concrets",
+      "9. Enseignement qualifiant : vision, orientations, ressources": "1. Identifier comment mettre en œuvre le sens, les enjeux, la philosophie et le cadre juridique et organisationnel de la gouvernance du qualifiant dans le contexte propre de l'enseignement catholique\n2. Identifier et mobiliser les ressources de soutien internes au réseau en lien avec le qualifiant\n3. Construire et mettre en oeuvre une politique interne à l'établissement qui s'articule avec cette vision globale",
+      "10. Apprentissage modulaire (PEQ)": "1. Concevoir des séquences, des situations d'apprentissage et des évaluations en lien avec ce nouveau trajet PEQ sur 3 ans\n2. Elaborer et mettre en place un schéma de passation sur trois ans en prenant appui sur les programmes et outils pédagogiques du réseau\n3. Au regard des programmes, planifier et organiser les apprentissages en vue des épreuves formatives et certificatives\n4. Construire des situations d'évaluation à valeur formative et certificative",
+      "11. Différenciation dans le PEQ": "1. Au regard des orientations méthodologiques des programmes, mettre en œuvre en contexte des démarches et outils didactiques permettant la différenciation\n2. Apprendre à évaluer les effets de ces démarches et outils dans le contexte spécifique de son école/sa classe\n3. Partager avec des collègues de la discipline/du secteur sur ses pratiques de différenciation",
+      "12. Dispositifs de remédiation structurelle dans le PEQ": "1. Au regard des orientations méthodologiques des programmes, identifier des modalités de remédiation structurelle au sein du PEQ et leurs conditions de mise en œuvre\n2. Mettre en œuvre l'outillage lié aux programmes sur cette dimension de remédiation\n3. Coconstruire des dispositifs de remédiation, les mettre en œuvre et en évaluer l'impact et les effets\n4. Partager avec des collègues sur ses pratiques",
+      "13. Évaluation au service des apprentissages au sein du PEQ": "1. Au regard des orientations méthodologiques des programmes, mettre en œuvre en contexte des démarches et outils didactiques permettant la différenciation pour soutenir les apprentissages\n2. Apprendre à évaluer les effets de ces démarches et outils dans le contexte spécifique de son école/sa classe\n3. Partager avec des collègues sur ses pratiques de différenciation",
+      "14. Dossier d'apprentissage au sein du PEQ": "1. Identifier comment enrichir sa pratique pédagogique par l'utilisation du dossier d'apprentissage au regard des programmes et outils pédagogiques afférents\n2. Mettre en œuvre le dossier d'apprentissage en contexte et évaluer son impact et ses effets\n3. Partager avec des collègues de la discipline/du secteur sur ses pratiques",
+      "15. Articulation entre cours généraux et cours techniques/pratiques": "1. Découvrir et mettre en œuvre des pistes de mise en lien entre les cours de la formation commune et les différentes OBG du secteur\n2. Mettre en oeuvre l'outillage afférent aux programmes pour communiquer et interagir en équipe\n3. En s'appuyant sur les programmes et outils afférents, scénariser et mettre en œuvre des apprentissages riches et professionnellement significatifs\n4. Mettre en place des projets visant à une meilleure articulation",
+      "16. Articulation de la 3e année avec le PEQ": "1. Identifier les conditions et modalités d'une articulation de la 3è année avec le PEQ au sein de son école\n2. Identifier les ressources mobilisables au sein de l'école et du réseau\n3. Coconstruire et mettre en œuvre des scénarios d'articulation au sein de l'école et des critères d'évaluation\n4. Partager avec des collègues sur l'impact et les effets des scénarios mis en œuvre",
+      "17. Éducation au(x) choix au sein du PEQ": "1. Identifier les conditions de mise en œuvre des pratiques d'éducation aux choix au sein du PEQ dans son école\n2. Co-construire et mettre en oeuvre des activités contextualisées propices à l'éducation aux choix\n3. Partager avec des collègues sur les pratiques et activités mis en oeuvre",
+      "18. Éducation au(x) choix et approche éducative de l'orientation": "1. S'approprier le concept d'Education au(x) choix tel que déployé par l'enseignement catholique au regard du sens, de la philosophie, du cadre conceptuel et juridique\n2. Identifier les ressources internes au réseau sur cette thématique\n3. Identifier et contextualiser les visées transdisciplinaires des programmes du réseau en lien avec l'éducation au(x) choix",
+      "19. Démarches et outils d'éducation au(x) choix (transversale)": "1. S'approprier et mettre en œuvre en contexte des outils méthodologiques pour la construction d'activités d'éducation aux choix (dont le carnet de bord)\n2. Ajuster ses pratiques éducatives et pédagogiques en tenant du contexte\n3. Créer des activités propices à l'éducation au(x) choix, les mettre en œuvre et en évaluer l'impact\n4. Partager avec des collègues",
+      "20. Éducation au(x) choix dans la discipline/secteur": "1. Mettre en œuvre les orientations méthodologiques des programmes dans la discipline/le secteur XXX en lien avec la démarche d'éducation au(x) choix\n2. Construire et mettre en oeuvre des séquences pédagogiques soutenant l'éducation aux choix\n3. Faire du lien entre le programme de Formation Manuelle, Technique et Technologique et la rencontre des métiers\n4. Partager avec des collègues",
+      "21. Formation référent Education au(x) choix": "1. Comprendre comment la vision de l'éducation au(x) choix est en cohérence avec l'approche éducative de l'orientation\n2. Identifier les ressources internes au réseau\n3. Apprendre à outiller ses collègues sur les pratiques en matière d'éducation aux choix\n4. S'inscrire dans une perspective de soutien à la construction d'un plan d'action clair\n5. Apprendre à développer des stratégies pour l'implantation et le maintien du plan d'action\n6. Identifier les conditions favorables à la mise en œuvre et le développement de l'éducation au(x) choix",
+      "22. Dispositifs contextualisés pour l'insertion professionnelle en alternance": "1. Identifier comment, dans son école, faire émerger les représentations des élèves de l'alternance et les faire évoluer\n2. Co-construire des pistes d'action contextualisées, les expérimenter et les évaluer afin d'optimiser les dispositifs d'accueil en entreprise\n3. Mobiliser dans son école le contrat d'alternance dans toutes ses composantes",
+      "23. Mesure de l'impact de mes pratiques professionnelles": "1. Apprendre à mesurer l'impact de ses pratiques professionnelles dans une perspective de monitorage\n2. Mettre en œuvre, tester et évaluer différents outils de recueil dans sa classe/son école\n3. Apprendre à réajuster ses pratiques et sa posture en fonction des informations récoltées\n4. Partager avec des collègues sur ces démarches et outils",
+      "24. Exercice de mon métier/ma fonction au sein de l'école": "1. S'approprier la vision éducative et pédagogique de l'enseignement catholique dans sa diversité\n2. Explorer les spécificités de l'organisation et du fonctionnement de l'enseignement catholique\n3. Elucider les missions liées à sa fonction/son métier au regard des dispositions statutaires\n4. Identifier les services internes pouvant soutenir l'exercice des missions\n5. Analyser, comprendre et mettre en œuvre le contexte, les us et coutumes de son établissement scolaire\n6. Explorer et s'approprier les orientations éducatives et pédagogiques des \"fondateurs\"",
+      "25. Développement de la réflexivité collective et des pratiques collaboratives": "1. Apprendre à s'autoriser des pistes de changement de pratiques en lien avec les orientations méthodologiques des programmes\n2. En s'appuyant sur les programmes, partager ses pratiques professionnelles au service de la réussite des élèves\n3. Expérimenter comment travailler entre enseignants dans une logique collaborative (coordination, construction de séquences/épreuves, etc.)\n4. Apprendre à évaluer les effets et l'impact de ces pratiques professionnelles collaboratives",
+      "26. Réflexivité au sein de mon école (transversale)": "1. Apprendre à donner du sens à l'acte de réflexivité dans toute pratique professionnelle au sein de son établissement\n2. Opérationnaliser les gestes professionnels au service de la réflexivité au sein de l'établissement scolaire\n3. Mettre en œuvre et évaluer en contexte des outils d'auto-analyse et de co-analyse de ses pratiques réflexives",
+      "27. Le portfolio, support réflexif": "1. Remobiliser la philosophie générale du portfolio et ses plus-values\n2. Développer sa capacité d'observation, de questionnement, d'analyse et de régulation de ses pratiques professionnelles en mobilisant le portfolio\n3. Mettre en œuvre la démarche du portfolio afin de porter un regard réflexif et critique sur l'exercice de ses missions\n4. Identifier les conditions à mettre en place au sein de l'école pour une utilisation optimale du portfolio\n5. Articuler cette démarche avec la dynamique de reddition de compte et de leadership partagé/distribué",
+      "28. Faire équipe : un enjeu": "1. Apprendre à construire une vision collective du métier au regard des enjeux de l'établissement scolaire, du projet éducatif et de l'organisation\n2. Mettre en œuvre et évaluer des démarches et des outils pour \"faire équipe\" dans le contexte spécifique de l'école, dans une dynamique d'intelligence collective",
+      "29. COenseignement - COintervention": "1. Dégager, au regard du contexte spécifique de son école, les caractéristiques, les avantages et les limites d'un coenseignement favorisant le soutien aux apprentissages\n2. Mettre en œuvre des outils de collaboration et de communication efficaces entre les intervenants internes\n3. Expérimenter et évaluer des pratiques de co-enseignement en contexte et en mesurer l'impact et les effets",
+      "30. Collaboration avec des acteurs externes": "1. Identifier les acteurs externes avec lesquels collaborer, leurs rôles et zones d'action respectives\n2. Identifier et mettre en œuvre des pistes contextualisées pour développer un langage commun entre les différents acteurs concernés\n3. Elaborer, mettre en œuvre et évaluer des pratiques efficaces de collaboration au regard du contexte spécifique de son école",
+      "31. Temps collaboratifs en école": "1. Apprendre à déterminer, au regard du contexte de l'école, ce qui fait objet de collaboration et au service de quoi\n2. Clarifier les balises organisationnelles internes qui encadrent les temps collaboratifs en terme de timing et de contenus\n3. Mettre en œuvre et évaluer des outils permettant de structurer le travail collaboratif au sein de son école",
+      "32. Continuité pédagogique et éducative": "1. Identifier les conditions à mettre en œuvre pour permettre des transitions optimales au sein de l'école dans une perspective de continuité pédagogique et éducative\n2. Construire un plan d'action contextualisé, le mettre en œuvre et l'évaluer\n3. Partager avec des collègues sur l'impact et les effets des initiatives mises en oeuvre",
+      "33. Continuum didactique": "1. S'outiller pour élaborer une planification en continuité d'année en année en s'appuyant sur les orientations méthodologiques des programmes\n2. Identifier les conditions favorables à la mise en œuvre et au développement de cette continuité didactique au sein de son établissement",
+      "34. Outils d'intelligence collective": "1. Identifier les conditions de mise en œuvre de l'intelligence collective au service des pratiques collaboratives au sein de son établissement\n2. Mettre en œuvre des démarches et outils pour enclencher les processus participatifs, développer l'engagement et la motivation\n3. Echanger avec des collègues sur l'impact et les effets des outils et démarches mis en œuvre",
+      "35. Leadership de la direction au service du travail collaboratif": "1. Identifier et travailler, au regard du contexte spécifique de l'école, la posture de la direction au sein du travail collaboratif\n2. Mettre en œuvre et évaluer des outils d'intelligence collective au service de cette dynamique\n3. Partager entre directions sur ses pratiques professionnelles en matière de travail collaboratif",
+      "36. Communication interne au service du travail collaboratif": "1. Identifier les enjeux d'une communication interne régulière au service du travail collaboratif\n2. Mettre en œuvre et évaluer un outillage en matière de travail collaboratif dans la dimension \"communication\"\n3. Identifier les conditions du développement d'une communication interne qui soutienne les dynamiques collectives",
+      "37. Climat de confiance et de solidarité": "1. Identifier les facteurs qui permettent de favoriser le climat de confiance et de solidarité au sein des équipes\n2. Construire, mettre en oeuvre et évaluer des activités qui favorisent la relation de confiance\n3. Mettre en oeuvre des démarches et outils d'interaction optimale entre les membres de son équipe",
+      "38. Partenariat Ecole/Famille": "1. Découvrir et reconnaitre les zones d'influence et de responsabilité de chacun des acteurs de son école (triangulation et co-éducation)\n2. Mettre en œuvre et évaluer des outils de communication vers les familles autour du vécu scolaire\n3. Construire et mettre en œuvre des démarches formelles et informelles pour créer du lien avec les familles\n4. Partager avec les collègues sur les effets et l'impact de ces démarches",
+      "39. L'immersion (stage) - Entr'Apprendre": "1. Mettre en œuvre des outils réflexifs qui permettent de débriefer son expérience de stage (Projet Entr'apprendre)\n2. Identifier comment les différents acquis du stage pourront être mobilisés avec les collègues et avec les élèves\n3. Partager son expérience de stage avec d'autres stagiaires",
+      "40. Appropriation et mise en œuvre des programmes": "1. S'approprier des lunettes méthodologiques pour lire, comprendre et utiliser les programmes\n2. S'approprier, mettre en œuvre et évaluer les outils pédagogiques afférents\n3. Concevoir, tester et évaluer des situations et séquences d'apprentissage\n4. Partager avec des collègues sur les conditions et modalités de mise en œuvre",
+      "41. Décloisonnement des apprentissages": "1. Identifier, en prenant appui sur les programmes, les dimensions d'interdisciplinarité, de multidisciplinarité et de pluridisciplinarité\n2. Co-construire mettre en œuvre et évaluer des démarches concrètes de décloisonnement entre les disciplines\n3. Identifier et élaborer les conditions organisationnelles au sein de son établissement pour développer des démarches éducatives",
+      "42. Pilotage pédagogique de l'implantation des programmes": "1. Identifier les modalités de pilotage de l'implantation des programmes dans son établissement\n2. Mettre en œuvre et évaluer des outils de pilotage pédagogique \"réseau\" sur cet enjeu\n3. Partager entre directions sur les pratiques professionnelles mises en place, leur impact et leurs effets",
+      "43. Pratiques d'enseignement pour réduire les inégalités": "1. Mettre en œuvre des grilles d'analyse et de décodage des stéréotypes, des préjugés et des inégalités scolaires\n2. Construire, mettre en œuvre et évaluer des techniques et pratiques d'enseignement et des stratégies d'apprentissage visant à réduire les inégalités\n3. S'outiller pour créer des activités qui favorisent les découvertes et échanges autour de la multiculturalité en classe\n4. Partager entre collègues sur l'impact et les effets de ces pratiques",
+      "44. Lutte contre les inégalités et discriminations (comprendre et agir)": "1. Mettre en œuvre des grilles d'analyse et de décodage des stéréotypes, préjugés et discriminations dans son école\n2. Développer sa capacité à analyser les données chiffrées de l'école, en particulier la mesure des écarts de résultats\n3. Construire, mettre en œuvre et évaluer des projets et des mesures concrètes pour mieux prendre en compte la diversité socioculturelle, socioéconomique, etc.",
+      "45. La Maternelle: développer le langage oral": "1. En prenant en compte les spécificités du contexte de l'école et les caractéristiques de son public:\n• S'approprier des outils et démarches pour observer et identifier les niveaux langagiers des élèves\n• Concrétiser et mettre en œuvre les gestes professionnels pour accompagner le développement du langage",
+      "46. La Maternelle: lever les malentendus sociocognitifs": "1. En prenant en compte les spécificités du contexte de l'école et les caractéristiques de son public:\n• Développer les gestes professionnels qui permettent de proposer des stratégies d'entrées dans les apprentissages scolaires\n• Partager avec des collègues sur l'impact et les effets des stratégies mises en oeuvre",
+      "47. La Maternelle: transitions famille-école": "1. En prenant en compte les spécificités du contexte de l'école et les caractéristiques de son public, apprendre à :\n• Identifier les besoins des parents en lien avec l'entrée à l'école maternelle de leur enfant\n• Identifier les besoins des enfants, concrétiser et mettre en œuvre les gestes, attitudes et pratiques professionnelles\n• Construire les repères dont ont besoin les enfants qui entrent à l'école",
+      "48. Politique FLSco au sein de l'établissement": "1. Apprendre à situer les enjeux de la maîtrise de la langue scolaire comme facteur de réussite au sein de son établissement\n2. Identifier, mettre en oeuvre et évaluer des modes d'organisation optimaux au service de la pédagogie du Français Langue de Scolarisation\n3. Concevoir et mettre en oeuvre une approche pédagogique globale favorisant l'accès à la langue de scolarisation",
+      "49. Mise en œuvre du FLA/FLSco et Daspa": "1. Mettre en œuvre concrètement dans le contexte de sa classe/son école des démarches et outils relatifs au FLA/FLSco et au Daspa\n2. Se questionner sur la dimension langagière et culturelle des disciplines non linguistiques (mathématiques, sciences...) en s'appropriant l'approche interdisciplinaire du FLA/FLSco",
+      "50. La diversité linguistique: ressource éducative": "1. Apprendre à questionner les représentations des acteurs de son école liées aux langues et cultures et objectiver les représentations sociales autour des langues\n2. Expérimenter des outils, ressources et pratiques spécifiques pour la mise en place de dispositifs pédagogiques menant à l'apprentissage de la langue de scolarisation",
+      "51. Outils didactiques pour les divers profils langagiers": "1. Se questionner sur les dimensions langagières et culturelles de tout apprentissage à l'aune du contenu du programme\n2. Développer sa capacité à opérer des choix didactiques en fonction des profils langagiers\n3. Identifier, s'approprier et mettre en œuvre des outils, ressources et pratiques efficaces pour développer l'autonomie langagière\n4. Construire, mettre en oeuvre et évaluer des scénarios pédagogiques et didactiques adéquats\n5. Apprendre à articuler un travail sur la langue de scolarisation dans sa classe grâce à des dispositifs pédagogiques adaptés",
+      "52. Formation référents FLSCO": "1. Découvrir et mettre en œuvre les outils pédagogiques du réseau sur la dimension FLSCO en lien avec les visées transdisciplinaires et les orientations méthodologiques\n2. S'outiller pour assurer un soutien aux enseignants de son école en matière de FLSCO, en tenant compte du contexte spécifique",
+      "53. Outils didactiques FLSCO dans le programme disciplinaire": "1. Au regard du programme XXX, apprendre à situer les enjeux de la maîtrise du français comme langue de scolarisation\n2. Mettre en œuvre et utiliser des outils didactiques FLSCO liés aux programmes de la discipline\n3. Identifier comment, concrètement, articuler les cours des différentes disciplines non linguistiques avec le cours de français\n4. Construire, mettre en oeuvre et évaluer une scénarisation didactique répondant aux orientations méthodologiques\n5. Partager avec des collègues",
+      "54. Accompagnement des équipes vers l'inclusion": "1. Identifier comment mettre en oeuvre le sens, les enjeux, la philosophie, le cadre conceptuel, juridique et organisationnel de l'école inclusive dans le contexte de son école\n2. Identifier les missions, le rôle et la place des intervenants issus de son pôle territorial\n3. Concevoir, mettre en oeuvre et évaluer des outils pour accompagner les équipes pédagogiques des écoles ordinaires de son pôle\n4. Identifier et mettre en œuvre des dispositifs variés pour soutenir une école plus inclusive",
+      "55. Vers l'Ecole inclusive: un enjeu pour mon école": "1. Identifier comment mettre en oeuvre le sens, les enjeux, la philosophie de l'école inclusive dans le contexte propre de son école\n2. Identifier le rôle de chacun au sein de l'école et du pôle, en fonction de ses missions, au sein de cette nouvelle dynamique\n3. Identifier la place de son école au sein du nouveau système mis en place, en tenant compte du contexte spécifique",
+      "56. Protocoles dans mon pôle territorial": "1. Identifier et déterminer le caractère raisonnable de l'aménagement en fonction des réalités de chaque école partenaire\n2. Apprendre à construire, à structurer, à mettre en oeuvre et à évaluer un protocole en fonction des aménagements raisonnables (matériels, pédagogiques et organisationnels)\n3. S'outiller pour construire un accompagnement dans l'utilisation du protocole qui fédère tous les acteurs du conseil de classe",
+      "57. Pyramide d'intervention": "1. S'approprier le champ conceptuel de la pyramide d'intervention de prise en charge des difficultés et troubles d'apprentissage et des besoins spécifiques\n2. Identifier, mettre en place et évaluer les strategies éducatives, pédagogiques et didactiques qui en découlent",
+      "58. Les programmes au service d'une Ecole inclusive": "1. Identifier comment les orientations méthodologiques des programmes de l'enseignement catholique permettent de s'inscrire dans une logique d'inclusion\n2. S'approprier, mettre en œuvre et évaluer les outils pédagogiques afférents\n3. Construire, mettre en oeuvre et évaluer des séquences d'apprentissage intégrant une démarche d'inclusion\n4. Partager avec des collègues",
+      "59. Aménagements raisonnables": "1. Etablir un état des lieux des pratiques d'aménagements raisonnables mis en place dans l'école/dans la classe\n2. Construire et mettre en œuvre des pistes d'action pour améliorer l'encadrement des élèves à besoins spécifiques\n3. Partager avec des collègues sur les conditions, l'impact et les effets de la mise en œuvre des aménagements raisonnables",
+      "60. Troubles d'apprentissage et handicaps": "1. Identifier les ressources internes à l'établissement et au réseau (notamment l'outillage pédagogique spécifique) soutenant la gestion éducative et pédagogique des troubles d'apprentissage\n2. Mettre en œuvre des démarches, des pratiques et des outils adéquats au contexte de l'enseignement spécialisé\n3. Partager avec des collègues sur les impacts et effets de ces démarches, pratiques et outils",
+      "61. Approche TEACCH": "1. Mettre en pratique une capacité d'observation des principes de l'approche Teacch et des stratégies complémentaires dans le cadre de classes d'application\n2. Ajuster ses pratiques en fonction de cette observation dans les classes d'application",
+      "62. Formation de formateurs (autisme)": "1. Actualiser les connaissances d'une démarche éducative spécifique aux élèves ayant de l'autisme\n2. Maitriser l'outil d'évaluation de la qualité des classes\n3. Être à même d'utiliser les informations recueillies et de les transformer en projet d'évolution des pratiques\n4. Maitriser les outils utilisés par les stagiaires dans le cadre de leurs observations\n5. Connaitre les travaux pratiques des stagiaires et guider ceux-ci\n6. Maitriser la gestion des stagiaires dans les classes\n7. Utiliser une démarche d'observation d'un moment spécifique en classe",
+      "63. Pratiques d'évaluation pour besoins spécifiques": "1. Concevoir et mettre en œuvre des évaluations différenciées pour soutenir les élèves à besoins spécifiques dans sa classe, en s'appuyant sur les ressources pédagogiques\n2. Apprendre à exploiter ces évaluations et ces analyses d'erreurs pour installer une remédiation efficace",
+      "64. Collaboration et partenariats au sein du pôle": "1. Co-construire, mettre en œuvre et évaluer les outils utilisés dans les établissements d'enseignement ordinaire du pôle\n2. Construire, développer et entretenir une communauté de pratiques (échange de pratiques pédagogiques porteuses) avec les écoles du pôle territorial",
+      "65. Transition socio-écologique et projet éducatif": "1. Appréhender les enjeux de la transition socio-écologique, au regard du projet éducatif et pédagogique de l'enseignement catholique\n2. Découvrir et explorer des textes de la tradition chrétienne permettant de porter un regard réflexif sur ces questions\n3. Identifier comment ces questions résonnent au regard du projet éducatif et pédagogique de son établissement",
+      "66. Transition socio-écologique au regard des programmes": "1. Identifier les liens entre les apprentissages disciplinaires et sectoriels liés aux programmes de l'enseignement catholique et les enjeux de la transition socio-écologique\n2. Intégrer les savoirs, savoir-faire et compétences des différentes disciplines au service d'enjeux liés à la transition et à leurs conséquences\n3. Concevoir, mettre en oeuvre et évaluer des séquences et situations d'apprentissage et des tâches d'évaluation sur ces thèmes",
+      "67. Transition socio-écologique au cœur de mon école": "1. Co-créer et mettre en œuvre au sein de la classe/de l'école des activités pédagogiques pour sensibiliser les élèves à la transition socio-écologique et les motiver à agir\n2. Evaluer les effets et l'impact de ces activités\n3. Partager avec des collègues sur les pratiques et activités mises en place",
+      "68. Formation référent Education relative à l'environnement": "1. Comprendre comment, en matière d'Education relative à l'environnement, les orientations de l'enseignement catholique rencontrent la vision développée au sein de la FWB\n2. Identifier les ressources mises à disposition par le réseau\n3. Mettre en œuvre des stratégies et des outils pour mobiliser les acteurs de son école autour des enjeux de la transition socio-écologique\n4. S'outiller pour identifier les compétences professionnelle à mobiliser",
+      "69. Formation de base des référents": "1. S'outiller pour se positionner dans sa fonction, ses missions, son rôle, sa posture et trouver sa légitimité dans l'équipe, dans le contexte spécifique de l'école\n2. Mettre en œuvre des outils et des techniques de communication et de mobilisation en contexte\n3. Identifier et mettre en œuvre les modalités d'un pilotage sans lien hiérarchique au sein de son établissement\n4. Mettre en oeuvre une démarche et des outils de gestion de projets collectifs au sein de son établissement\n5. Identifier et mobiliser les ressources mises à disposition par l'enseignement catholique",
+      "70. Soutien des enseignants stagiaires (maîtres de stage)": "1. Explorer et mettre en œuvre les différentes dimensions de l'intégration et de l'accompagnement d'un étudiant stagiaire dans la mise en œuvre des programmes dans la discipline/le secteur XXX\n2. Mettre en place des pratiques collaboratives et réflexives entre acteurs de terrain, maîtres de stage et formateurs d'enseignants dans le cadre de la mise en œuvre des programmes d'une discipline/d'un secteur\n3. Partager des pratiques entre maîtres de stage entre en vue d'une meilleure cohérence de l'accompagnement à la mise en œuvre des programmes",
+      "71. Formation référent PECA": "1. Apprendre à cerner ses forces et son identité de référent culturel et artistique au sein de son école, dans le contexte spécifique de celui-ci\n2. Mettre en œuvre et évaluer des démarches et outils pour soutenir et accompagner la construction d'un projet PECA dans une optique de démocratie culturelle au sein de son établissement\n3. Partager avec des collègues sur les pratiques, démarches et outils mis en œuvre dans une perspective d'amélioration collective",
+      "72. Dimension FMTTN dans les programmes": "1. S'approprier des clés de lecture des programmes de l'enseignement catholique intégrant la dimension FMTTN\n2. Construire, mettre en oeuvre et évaluer des situations et des séquences d'apprentissage intégrant cette dimension\n3. Partager avec des collègues les pratiques de mise en œuvre des programmes sur cette dimension",
+      "73. Immersion linguistique": "1. S'approprier la visée et les orientations des programmes de l'enseignement catholique se déployant dans le cadre de l'immersion linguistique\n2. Construire, mettre en oeuvre et évaluer des séquences et situations d'apprentissage s'appuyant sur les programmes\n3. Porter un regard réflexif sur l'impact et les effets de l'outillage pédagogique mobilisé\n4. Identifier les conditions organisationnelles optimales pour une démarche d'immersion linguistique au sein de sa classe/son école",
+      "74. Aspects juridiques, administratifs et déontologiques": "1. Au regard des dispositions statutaires propres à l'enseignement catholique, identifier la teneur de ses missions dans la fonction XXX\n2. Mettre en œuvre le profil de fonction XXX en fonction du contexte organisationnel de l'enseignement catholique\n3. Apprendre à analyser le cadre organisationnel et institutionnel dans lequel s'inscrivent les missions\n4. S'interroger sur les principes déontologiques qui cadrent les missions",
+      "75. Communication interne et externe (sélection/promotion)": "1. Construire, mettre en œuvre et évaluer des modes de communication appropriés dans un contexte de communication collective et individuelle au sein de son établissement\n2. Dans le cadre de sa fonction, mettre en place des pratiques et des supports qui permettent une diffusion efficace de l'information au sein de son école et avec les partenaires externes\n3. S'outiller pour déployer son assertivité dans le contexte de ses missions et en lien avec sa posture spécifique",
+      "76. Gestion administrative, financière et matérielle": "1. Découvrir et apprendre à utiliser les applications de gestion propres à l'enseignement catholique\n2. S'approprier les dispositions de gestion propres aux asbl et les dispositions statutaires spécifiques\n3. Identifier comment articuler cette gestion avec les dimensions de communication, de déontologie et de pilotage\n4. Mettre en œuvre et évaluer des outils et des démarches pour superviser la gestion administrative, financière et matérielle",
+      "77. Gestion humaine et compétences": "1. Mettre en œuvre des techniques et des outils de gestion des ressources humaines au sein de son établissement: recrutement, analyse des pratiques professionnelles, entretiens de fonctionnement...\n2. Mettre en œuvre les démarches et outils pour instaurer des pratiques de reconnaissance et de valorisation professionnelles\n3. Mettre en œuvre des démarches et outils pour gérer son temps et organiser son travail\n4. Partager avec des collègues sur les démarches mises en œuvre, leur évaluation et les perspectives d'amélioration",
+      "78. Gestion de situations de crise": "1. Mettre en œuvre des outils et démarches pour analyser et gérer les diverses dimensions d'une situation de crise au sein de son établissement\n2. Connaitre, identifier et activer des ressources internes à l'école et externes en adéquation avec la situation\n3. Identifier et mettre en œuvre des pistes de développement professionnel individuel/collectif en lien avec cette thématique",
+      "79. Exercice du leadership": "1. Mettre en œuvre une dynamique de leadership au sein de son établissement dans ses différentes dimensions (mobilisation et implication des acteurs, conduite du changement...)\n2. Apprendre à distinguer et adopter à bon escient différents styles de leadership\n3. Mettre en place des stratégies contextualisées pour entretenir un climat de travail qui stimule l'esprit d'équipe\n4. Mettre en œuvre des démarches pour surmonter les freins et résistances au changement\n5. Mettre en application des outils et démarches pour définir, superviser et faire évoluer les rôles, tâches, fonctions\n6. Mettre en œuvre des outils d'animation de réunions\n7. Partager avec des collègues exerçant la même fonction",
+      "80. Coordination du projet de pôle territorial": "1. Mettre en œuvre des démarches et outils pour soutenir et réguler le projet de son pôle territorial\n2. Identifier et mettre en œuvre les modalités de coordination avec tous les acteurs du pôle dans une démarche collective\n3. Evaluer l'efficacité des procédures mises en place à l'aide des outils adéquats",
+      "81. Mise en œuvre du contrat d'objectifs": "1. Mettre en application les démarches et outils permettant de faire un état des lieux du fonctionnement systémique de son établissement\n2. A l'aide des outils mis à disposition, définir les axes stratégiques d'amélioration ou de développement et les objectifs opérationnels\n3. Mettre en œuvre les démarches et outils pour construire, mettre en œuvre, évaluer et réguler son plan d'actions\n4. Partager avec des collègues exerçant la même fonction sur la posture à adopter",
+      "82. Vision, missions, valeurs": "1. Apprendre à inscrire son action dans la fonction XXX dans le cadre du projet éducatif et pédagogique de l'enseignement catholique\n2. Identifier les modalités spécifiques d'exercice de ses missions dans le cadre du projet éducatif et pédagogique\n3. Mettre en œuvre des démarches et outils pour développer une vision partagée au sein de l'équipe éducative",
+      "83. Positionnement dans l'environnement socio-culturel": "1. Mettre en œuvre des clefs de lecture systémique de l'environnement de son établissement scolaire/son pôle\n2. Identifier et mettre en œuvre des modes de collaborations pertinents avec les partenaires institutionnels et associatifs\n3. En s'appuyant sur les outils adéquats, mesurer les effets et l'impact de ces modes de collaboration",
+      "84. Formation spécifique de promotion/sélection": "1. S'initier aux compétences administratives, pédagogiques, relationnelles relatives à la fonction XXX\n2. Initier une réflexion sur son identité professionnelle, en prenant appui sur la vision et les outils propres au réseau",
+      "85. Intégration des novices": "1. Construire, mettre en oeuvre et évaluer des dispositifs d'accueil et d'intégration permettant d'accueillir les membres du personnel novices\n2. Imaginer et expérimenter des pistes pour responsabiliser les enseignants novices en fonction de leur profil\n3. En s'appuyant sur des outils adéquats, entrer dans une démarche de feedback sur les pratiques professionnelles des novices",
+      "86. Formation référent enseignants novices": "1. Mettre en œuvre les outils et démarches développés au sein de l'enseignement catholique pour accompagner l'insertion des enseignants novices\n2. Identifier, mettre en œuvre et évaluer des démarches de soutien mutuel au sein de son école, dans une logique de compagnonnage\n3. Initier une démarche réflexive sur la mission de référent à partir d'analyse de cas\n4. Formaliser les conditions optimales de mise en œuvre",
+      "87. Évaluation au service des apprentissages (transversale)": "1. Intégrer la philosophie, le cadre juridique et conceptuel de l'évaluation au service des apprentissages dans le contexte spécifique de l'école\n2. Découvrir, dans une approche transversale, les outils d'évaluation et de communication en matière d'évaluation mis à disposition par le réseau\n3. Partager avec des collègues sur les conditions de mise en oeuvre",
+      "88. Démarches et outils d'évaluation (programmes)": "1. Découvrir et mettre en œuvre des outils d'évaluation adaptés à la discipline/au secteur dans le cadre des orientations méthodologiques des programmes\n2. Concevoir des modalités d'observation et des tâches d'évaluation diagnostique et/ou formative\n3. Partager avec des collègues sur les modalités de mise en œuvre et l'impact et les effets de cet outillage",
+      "89. Épreuves d'évaluation sommative": "1. Découvrir et s'approprier les épreuves d'évaluation sommative élaborées par le SeGEC\n2. Mettre en œuvre cette modalité d'évaluation et en mesurer les effets et l'impact sur les apprentissages des élèves\n3. Partager avec des collègues sur les conditions optimales de mise en œuvre de ces épreuves",
+      "90. Auto-évaluation": "1. Mettre en œuvre dans sa classe des outils de travail adéquats et pertinents pour rendre l'élève acteur du processus d'évaluation.\n2. Partager avec des collègues sur les conditions optimales de mise en œuvre, l'impact et les effets sur les apprentissages",
+      "91. Apprentissage auto-régulé": "1. S'approprier un modèle de l'apprentissage en autonomie le modèle de l'apprentissage autorégulé A3\n2. Sur base de ce modèle, co-créer et expérimenter dans sa classe les séquences et outils concrets relatifs à cette démarche\n3. Identifier les modalités d'un soutien aux collègues de son établissement",
+      "92. Monitorage au service de l'évaluation formative": "1. Mettre en œuvre en contexte une démarche de monitorage en matière d'évaluation des apprentissages\n2. Tester et évaluer des outils de monitorage\n3. Identifier les conditions d'implantation d'une démarche de monitorage au sein de sa classe et apprendre à en mesurer l'impact",
+      "93. Utilisation du portfolio par les élèves": "1. Construire un portfolio des progrès de ses élèves et le tester dans sa classe\n2. Sur base de l'expérimentation, identifier les atouts pédagogiques de l'utilisation d'un portfolio\n3. Construire, mettre en oeuvre et évaluer des situations d'apprentissage permettant l'utilisation du portfolio par les élèves",
+      "94. Évaluation à distance": "1. Mettre en œuvre des pratiques d'évaluation à distance au sein de sa classe\n2. Réfléchir autour de l'aspect correctif et rétroactif des évaluations en identifiant comment tirer parti des évaluations pratiquées en ligne\n3. Partager avec des collègues sur les pratiques ainsi mises en place et leur effets et impact",
+      "95. Le Conseil de classe": "1. Mettre en œuvre des outils et des démarches de décodage de qui se joue dans le conseil de classe, dans le contexte de mon école\n2. S'outiller pour prendre des décisions collégiales (de certification, d'orientation, d'évolution) et expérimenter ces outils\n3. Créer et mettre en œuvre des outils et des démarches outils qui favorisent la communication des décisions\n4. Partager avec des collègues sur l'efficacité des outils et démarches adoptés",
+      "96. Projets et règlements de l'établissement": "1. Mettre en œuvre des outils et des démarches de décodage de qui se joue dans le conseil de classe, dans le contexte de mon école\n2. S'outiller pour prendre des décisions collégiales (de certification, d'orientation, d'évolution) et expérimenter ces outils dans son établissement\n3. Créer et mettre en œuvre des outils et des démarches outils qui favorisent la communication des décisions (aux élèves, parents,....)\n4. Partager avec des collègues sur l'efficacité des outils et démarches adoptés",
+      "97. Éducation à la philosophie et à la citoyenneté (EPC)": "1. S'approprier le concept et la démarche d'éducation à la philosophie et à la citoyenneté au regard de la vision et des choix de l'enseignement catholique\n2. Identifier comment cette démarche s'inscrit dans les missions spécifiques\n3. Etablir les liens entre la dimension EPC et le projet éducatif et pédagogique de son établissement",
+      "98. Débat et argumentation": "1. Expérimenter au sein de son établissement l'outillage propre à la didactique du débat oral, aux méthodes de discussion et d'argumentation au service de l'éveil à la citoyenneté\n2. Identifier comment, au sein de sa classe et de son école, accompagner les élèves à penser par eux-mêmes et à réaliser une analyse critique\n3. Créer, mettre en œuvre et évaluer des situations stimulantes pour entrainer les élèves à prendre leur place dans un débat démocratique\n4. Identifier les points d'accroche avec les programmes du réseau",
+      "99. Démocratie scolaire": "1. Concevoir et mettre en œuvre des processus de représentation et d'inclusion des élèves dans la vie de la classe et de l'école pour favoriser la capacity du vivre ensemble\n2. Créer et mettre en œuvre les différentes modalités d'un processus décisionnel collectif\n3. Analyser la pertinence, l'impact et les effets de ces modalités en fonction du contexte de l'établissement",
+      "100. Commémorations et célébrations": "1. Lire les dimensions de commémoration, de célébration, d'émerveillement à la lumière du projet éducatif de l'enseignement catholique\n2. Se doter de balises pour l'organisation de temps de célébration au sein de son école: sens, précautions, symbolisation.\n3. Mettre en œuvre et évaluer des outils et des démarches d'organisation et de planification de ces moments",
+      "101. Développement de l'autonomie de l'élève": "1. Découvrir comment se déploie la notion d'autonomie dans la vision éducative et pédagogique de l'enseignement catholique\n2. Mettre en œuvre des démarches et outils pour favoriser l'autonomie à l'école/dans la classe, dans la perspective d'une insertion scolaire optimale\n3. Partager avec des collègues sur l'impact et les effets des pratiques et activités mises en place",
+      "102. Pluralité des cultures et des convictions": "1. Utiliser des outils de lecture de la multiculturalité et de la pluralité des convictions au sein de son école\n2. Identifier et mettre en œuvre des pistes d'action concrètes au sein de l'établissement, notamment à travers les modalités du \"Dialogue avec les jeunes\"\n3. Partager avec des collègues sur les conditions de mise en oeuvre optimales de telles démarches",
+      "103. Solidarité et coopération": "1. Relire les notions de solidarité et de coopération au regard du projet éducatif de l'enseignement catholique et du projet éducatif et pédagogique de son école\n2. Identifier et mettre en œuvre des practices éducatives/pédagogiques et des gestes professionnels qui favorisent la solidarité et la coopération\n3. Identifier et analyser les conditions optimales de mise en place de telles pratiques, leur impact et effets\n4. Explorer les programmes du réseau et identifier les compétences, savoirs et savoir-faire en lien avec la solidarité et la coopération.",
+      "104. Exploration de l'histoire personnelle": "1. Identifier et expérimenter des pistes pédagogiques pour aider ses élèves à apprendre à se connaitre par la connaissance de soi, de sa famille, de son histoire\n2. Créer et mettre en œuvre des activités permettant de créer des liens intergénérationnels autour de sa classe/son école et des liens de solidarité\n3. Adopter une posture réflexive pour aborder dans un climat de bienveillance cette question de l'histoire personnelle",
+      "105. EPC dans la discipline/le secteur": "1. Identifier et s'approprier les orientations méthodologiques des programmes de la discipline/ du secteur XXX intégrant la dimension de l'éducation à la philosophie et à la citoyenneté\n2. Concevoir et mettre en œuvre des séquences d'apprentissage et des tâches d'évaluation de ces séquences\n3. Partager avec des collègues sur les modalités de mise en œuvre de la dimension EPC",
+      "106. Formation référent Education aux médias": "1. Utiliser des grilles d'analyse pour identifier, comprendre et décrypter les diversités socio-culturelles des pratiques médiatiques des élèves\n2. Mettre en œuvre des outils et des démarches de soutien des équipes pédagogiques de son école à l'intégration à l'éducation aux médias\n3. Mettre en application l'outillage spécifique pour co-construire les axes d'un plan d'action d'éducation aux médias dans son école",
+      "107. Éducation aux médias dans la discipline/secteur": "1. Identifier et s'approprier la dimension éducation aux médias dans les programmes de la discipline/ du secteur XXX\n2. Concevoir et mettre en œuvre des séquences et situations d'apprentissage centrés sur l'éducation aux médias et des tâches d'évaluation\n3. Partager avec des collègues sur les conditions de mise en oeuvre, l'impact et les effets de ses pratiques",
+      "108. Mobilisation autour du contrat d'objectifs": "1. A l'aide d'un outillage adéquat, analyser le contexte organisationnel dans lequel s'inscrit le contrat d'objectifs de mon établissement\n2. Identifier et mettre en œuvre en contexte la démarche et les outils de mobilisation des membres du personnel en vue d'une action commune\n3. Mettre en œuvre des outils d'évaluation et de régulation des dispositifs d'action et des dynamiques de groupe liés au plan d'action\n4. Partager avec des collègues sur les conditions optimales de mise en œuvre",
+      "109. Vision commune": "1. Mettre en œuvre des démarches et des outils permettant d'assurer une cohérence et un alignement de la vision collective à construire et à partager, de développer une démarche de co-construction avec l'équipe éducative, de nourrir sur le long terme la vision commune, de communiquer autour de la vision commune\n2. Analyser en contexte les effets de ces démarches\n3. Partager avec des collègues sur les conditions optimales pour la mise en œuvre",
+      "110. Conduite de projects": "1. Mettre en œuvre au sein de l'établissement une démarche et des outils méthodologiques de gestion de projets\n2. Entrer dans une logique d'évaluation de la démarche et des outils mis en œuvre\n3. Identifier les conditions optimales de mise en application d'une telle méthodologie",
+      "111. Nouveau directeur au service du contrat d'objectifs": "1. Identifier comment mettre en oeuvre le sens, les enjeux, la philosophie et le cadre juridique du pilotage des écoles\n2. Mettre en œuvre le processus d'élaboration d'un plan de pilotage à l'aide notamment de la \"boîte à outils\" du réseau\n3. Entrer dans une logique de cohérence et d'un alignement des démarches de l'équipe dans une perspective de co-construction\n4. Mettre en œuvre une démarche de régulation et de mesure des dispositifs d'actions (boucle d'amélioration collective)\n5. Initier et expérimenter des modes de communication ajustés",
+      "112. Mise en œuvre du contrat d'objectifs dans mon école": "1. Identifier comment mettre en oeuvre le sens, les enjeux, la philosophie et le cadre juridique du pilotage des écoles\n2. Mettre en œuvre des démarches éducatives et pédagogiques pour rencontrer les objectifs, stratégies et plan d'action du contrat d'objectifs de son école\n3. Identifier les compétences nécessaires à développer pour mener à bien ces démarches",
+      "113. Formation des délégués au mécanisme de soutien": "1. S'outiller pour se positionner dans sa fonction, ses missions, son rôle, sa posture et trouver sa légitimité dans l'équipe\n2. Mettre en oeuvre des outils et des techniques de communication et de mobilisation en contexte\n3. Identifier les leviers communicationnels de l'entretien de développement\n4. S'outiller pour conduire un entretien constructif et efficace\n5. Identifier et mobiliser les resources mises à disposition",
+      "114. Plan de formation": "1. Identifier comment participer et entretenir au sein de son école, une culture de développement professionnel\n2. Au regard des missions propres, mettre en oeuvre un pilotage du processus de développement professionnel en fonction du contexte\n3. En prenant appui sur le contexte spécifique, apprendre à définir collectivement des objectifs de développement professionnel et organisationnel mesurables et précis et à procéder à leur évaluation\n4. Dans la perspective d'une articulation entre portfolio et plan de formation, identifier les conditions à mettre en place au sein de l'école pour une utilisation optimale du portfolio",
+      "115. Portfolio comme outil de développement": "1. Remobiliser en contexte la philosophie générale du portfolio et ses plus-values\n2. Développer sa capacité d'observation, de questionnement, d'analyse et de régulation de ses pratiques professionnelles en mobilisant le portfolio\n3. Expérimenter la formalisation de ses practices",
+      "116. Leadership au sein de l'équipe éducative": "1. Au regard du contexte spécifique de son école, entrer dans une logique de questionnement de sa propre posture de leader pédagogique\n2. Expérimenter des démarches et des outils de leadership pédagogique au sein de l'équipe éducative, dans une perspective de soutien mutuel\n3. Co-créer et mettre en œuvre diverses modalités de codécision au sein de l'école",
+      "117. Vision systémique et stratégique": "1. Mettre en application les grilles d'analyse des approches systémique et stratégique de son établissement scolaire\n2. Utiliser des outils de décodage des situations scolaire dans une perspective interactionnelle aux niveaux interpersonnel, collectif et organisationnel\n3. Elaborer, mettre en oeuvre et évaluer des stratégies d'action",
+      "118. Outils de connaissance de soi et des autres": "1. S'approprier et utiliser en contexte des clés de lecture permettant de mieux comprendre les systèmes de représentation du monde, de soi dans le monde et des valeurs de référence des personnes et des groupes au sein de son école\n2. Utiliser en contexte des techniques de gestion de soi (gestion corporelle, gestion des émotions, gestion du stress)\n3. Echanger avec des collègues sur le cadre organisationnel adéquat pour initier de telles démarches et sur leurs impact et effets",
+      "119. Communication bienveillante et ajustée": "1. S'approprier des outils méthodologiques adéquats pour mettre en œuvre au sein de sa classe/son école une communication bienveillante et ajustée à ses interlocuteurs, apprendre à maîtriser les pièges de la perception, adapter ses comportements et attitudes en fonction des différentes situations\n2. Mettre en œuvre une démarche réflexive sur ses modes de communication au sein de la classe/l'établissement",
+      "120. Stratégies d'équipe pour un climat positif": "1. Identifier au sein de son école les facteurs du climat scolaire et analyser son propre fonctionnement\n2. Identifier et mettre en œuvre des pistes concrètes d'action permettant d'améliorer le climat scolaire\n3. Identifier et activer des stratégies au service de l'équipe et de l'individu pour un climat scolaire positif\n4. Entrer dans une démarche concrète d'attention à son bien-être professionnel et à celui de ses collègues\n5. Mettre en application des outils de décryptage des comportements qui engendrent les conflits\n6. Partager avec des collègues",
+      "121. Harcèlement: identifier, prévenir et agir": "1. Mettre en œuvre des outils de décodage des mécanismes de harcèlement au sein de son école\n2. Expérimenter et évaluer des actions concrètes au sein de son école pour intervenir de manière optimale dans des situations de harcèlement\n3. Construire et mettre en œuvre des stratégies de prévention ajustées à la réalité de son école dans une logique de responsabilisation",
+      "122. Améliorer le cadre de vie": "1. Mettre en œuvre une démarche d'analyse des différentes composantes du cadre de vie\n2. Utiliser des outils adéquats pour mesurer l'impact de ces composantes sur le bien-être des élèves\n3. Construire, mettre en œuvre et évaluer un plan d'action permettant d'améliorer le cadre de vie",
+      "123. Gestion des comportements difficiles": "1. Mettre en oeuvre une approche systémique de la problématique des comportements difficiles\n2. Apprendre à utiliser les outils adéquats pour observer et décrypter ces comportements\n3. Elaborer, mettre en œuvre et évaluer des pistes concrètes d'action et des outils d'intervention\n4. Identifier et mettre en œuvre une posture d'autorité qui fasse sens dans ce contexte",
+      "124. Améliorer l'estime de soi": "1. Relire la notion d'estime de soi et de sentiment d'efficacité personnelle à la lumière des visées du projet éducatif\n2. Identifier les compétences, savoirs et savoir-faire permettant de favoriser la construction de l'estime de soi\n3. Elaborer, mettre en œuvre et évaluer des pratiques éducatives/pédagogiques et des gestes professionnels qui favorisent l'estime de soi",
+      "125. Gestion du bien-être en classe": "1. Mettre en œuvre des outils démarches de gestion du bien-être en classe pour construire avec les élèves un contexte relationnel propice aux apprentissages\n2. Partager avec des collègues sur les modalités de mise oeuvre de ces démarches et outils",
+      "126. Justice scolaire": "1. Comprendre les composantes liées à la notion de justice scolaire (règles, droits, devoirs, sanctions...)\n2. Identifier et mettre en œuvre des pistes concrètes d'action permettant d'améliorer la justice scolaire\n3. S'engager dans une démarche concrète pour faire du règlement de l'école un outil du vivre ensemble\n4. Partager avec des collègues",
+      "127. EVRAS dans les programmes": "1. Identifier et s'approprier les orientations méthodologiques des programmes de la discipline/ du secteur XXX intégrant la dimension de l'EVRAS\n2. Concevoir et mettre en œuvre des séquences et des situation d'apprentissage en lien avec les programmes\n3. Partager avec des collègues",
+      "128. Projets EVRAS": "1. Comprendre comment, en matière d'Evras, le projet éducatif de l'enseignement catholique rencontre les orientations définies au sein de la FWB\n2. Découvrir et mettre en œuvre les outils éducatifs et pédagogiques mis à disposition par le réseau\n3. Co-construire, mettre en œuvre et évaluer des projects Evras au regard du contexte spécifique de son école\n4. Partager avec des collègues",
+      "129. Formation référent Evras": "1. Comprendre comment, en matière d'Evras, le projet éducatif de l'enseignement catholique rencontre les orientations définies au sein de la FWB\n2. Identifier les resources mis à disposition par le réseau\n3. Mettre en œuvre des stratégies et des outils (notamment de communication) pour mobiliser les acteurs\n4. S'outiller pour identifier les compétences professionnelles à mobiliser en lien avec l'Evras",
+      "130. Outils numériques pour communication et collaboration": "1. Au départ de situations concrètes vécues dans son établissement, mettre en œuvre les outils numériques de communication et de collaboration interne et externe (ENT)\n2. Identifier, dans le contexte de l'établissement, les conditions optimales de mise en œuvre de ces outils\n3. Evaluer l'impact et les effets de ces outils",
+      "131. Intégration des outils numériques dans les apprentissages": "1. Au regard des orientations méthodologiques des programmes, apprendre à intégrer les TICE aux fins de préparation et de pilotage d'activités d'enseignement-apprentissage\n2. Identifier une priorisation dans les outils, en fonction des usages et des objectifs visés\n3. Apprendre à argumenter le choix d'un outil pour ses cours en fonction de ses atouts tout en analysant ses limites",
+      "132. Outils numériques au profit de l'évaluation": "1. Mettre en œuvre des outils numériques pour renforcer l’apprentissage de tous les élèves, développer les stratégies d’apprentissage et de communication adéquates, et développer l'autonomie des élèves\n2. Développer une attitude réflexive et critique par rapport à la mise en œuvre de ces outils en contexte\n3. Partager avec des collègues sur les conditions de mise en oeuvre",
+      "133. Différenciation via le numérique": "1. Mettre en œuvre des outils numériques pour renforcer l’apprentissage de tous les élèves, développer les stratégies d’apprentissage et de communication adéquates, et développer l'autonomie des élèves\n2. Développer une attitude réflexive et critique par rapport à la mise en œuvre de ces outils en contexte\n3. Partager avec des collègues sur les conditions de mise en oeuvre",
+      "134. Outils numériques pour le projet personnel": "1. Au profit de l'éducation au(x) choix au sein de son école, concevoir, créer et mettre en oeuvre des démarches d'accompagnement au choix à travers des outils numériques\n2. Concevoir, expérimenter et évaluer des dispositifs orientés vers l'appropriation de gestes professionnels spécifiques",
+      "135. Espace Numérique de travail (ENT)": "1. Identifier les utilisations pertinentes et les plus-values des espaces numériques de travail, en particulier ceux préconisés par le réseau dans la gestion des apprentissages dans sa classe\n2. Expérimenter et évaluer des scénarios d'utilisation d'un Espace Numérique de travail à des fins pédagogiques",
+      "136. Outils numériques de gestion": "1. A partir de situations concrètes, découvrir les diverses fonctionnalités des outils utilisés dans la gestion administrative et financière, selon ses tâches missions (direction, éducateurs, secrétaires...)",
+      "137. Formation de référents numériques": "1. S'outiller sur différentes dimensions techno-pédagogiques et apprendre à soutenir les collègues dans le cadre du plan d'action \"Virage numérique\"\n2. Contribuer au développement d'une stratégie numérique dans son école\n3. Encourager et faciliter l'utilisation d'outils numériques",
+      "138. Stratégie numérique": "1. Mettre en œuvre une démarche et des outils permettant de construire une stratégie numérique qui tienne compte du contexte, des ressources et des enjeux de son établissement\n2. Identifier et mettre en œuvre les diverses dimensions du pilotage d'une telle stratégie\n3. Partager avec d'autres directions sur les conditions, l'impact et les effets"
+    };
+
+    function ProposalForm({ initialData, onSave, onCancel }) {
+      const [formData, setFormData] = useState(() => {
+        if (initialData) {
+          return {
+            ...initialData,
+            periode: Array.isArray(initialData.periode) ? initialData.periode : (initialData.periode ? [initialData.periode] : []),
+            signaturePedagogique: Array.isArray(initialData.signaturePedagogique) ? initialData.signaturePedagogique : []
+          };
+        }
+        return {
+          nom: '', prenom: '', telephone: '', email: '',
+          thematique: '', intitule: '', statutAuteur: '', periode: [], modalites: [], precisionsModalites: '', concernePoles: '',
+          signaturePedagogique: [], orientationProgGeneral: '', intituleProgGeneral: '',
+          objectifsOp: '', objectifsPedago: '', deroulement: '', references: '', transfertAcquis: '', momentsReflexifs: '', modalitesEvaluation: '', descriptifCatalogue: '', contenuCatalogue: '',
+          typeEnseignement: '', niveauEnseignement: '', publicCible: '', travailleEnseignementCatholique: '', prerequis: '', nbParticipantsMin: '', nbParticipantsOpt: '', nbParticipantsMax: '', typeBesoin: '', typeDispositif: '', formatTemporel: '', interventionFinanciere: ''
+        };
+      });
+
+      const [isAiLoading, setIsAiLoading] = useState(false);
+      const [aiMessage, setAiMessage] = useState('');
+      const [aiSignatureError, setAiSignatureError] = useState('');
+      const [aiExplanations, setAiExplanations] = useState({});
+      const [isAiPgLoading, setIsAiPgLoading] = useState(false);
+      const [aiPgMessage, setAiPgMessage] = useState('');
+      
+      const [isAiOpLoading, setIsAiOpLoading] = useState(false);
+      const [originalObjectifsOp, setOriginalObjectifsOp] = useState('');
+      
+      const [isAiPedagoLoading, setIsAiPedagoLoading] = useState(false);
+      const [originalObjectifsPedago, setOriginalObjectifsPedago] = useState('');
+
+      const [isAiDeroulementLoading, setIsAiDeroulementLoading] = useState(false);
+      const [originalDeroulement, setOriginalDeroulement] = useState('');
+      const [deroulementProposals, setDeroulementProposals] = useState([]);
+
+      const [isAiDescLoading, setIsAiDescLoading] = useState(false);
+      const [originalDesc, setOriginalDesc] = useState('');
+      const [descProposals, setDescProposals] = useState([]);
+
+      const [isAiContentLoading, setIsAiContentLoading] = useState(false);
+      const [originalContent, setOriginalContent] = useState('');
+      const [contentProposals, setContentProposals] = useState([]);
+
+      const handleChange = (e) => {
+        const { name, value, type, checked } = e.target;
+        if (type === 'checkbox') {
+          const currentArray = Array.isArray(formData[name]) ? formData[name] : [];
+          setFormData({ ...formData, [name]: checked ? [...currentArray, value] : currentArray.filter(item => item !== value) });
+        } else {
+          setFormData({ ...formData, [name]: value });
+        }
+      };
+
+      const handleSubmit = (e) => { e.preventDefault(); onSave(formData); };
+
+      const modaliteOptions = ["Formation classique", "Atelier (min 3h)", "Conférence intégrée dans un processus formatif", "Webinaire", "Supervision collective", "Communauté de pratiques", "E-learning", "Recherche-Action", "Trajet", "Séminaire", "Autres", "Je ne sais pas encore"];
+      const periodeOptions = ["Septembre-Octobre", "Novembre-Décembre", "Janvier-Février", "Mars-Avril", "Mai-Juin"];
+      const principesPedagogiques = ["La Proximité", "La Collaboration", "L'Impact", "L'Engagement", "L'Ancrage Scientifique", "La Clarté"];
+
+      const mockExplanations = {
+        "La Proximité": "Votre démarche part des réalités du terrain et s'adapte au contexte spécifique des participants.",
+        "La Collaboration": "Votre méthodologie favorise la co-construction, les échanges entre pairs et le travail de groupe.",
+        "L'Impact": "Votre dispositif vise un transfert direct dans les pratiques professionnelles pour des résultats concrets.",
+        "L'Engagement": "Les activités prévues rendent les participants proactifs et les impliquent affectivement et cognitivement.",
+        "L'Ancrage Scientifique": "Le contenu de votre formation s'appuie sur des références validées et des données probantes.",
+        "La Clarté": "Les objectifs et le déroulement de votre formation sont transparents et bien définis pour les bénéficiaires."
+      };
+
+      const handleAiSuggestSignature = () => {
+        if (!formData.thematique.trim() || !formData.intitule.trim() || formData.modalites.length === 0) {
+          setAiSignatureError("Veuillez d'abord remplir la Thématique, l'Intitulé (Section 1) et choisir au moins une Modalité (Section 2) afin que l'IA ait suffisamment de contexte pour analyser votre demande.");
+          setAiMessage('');
+          return;
+        }
+        setAiSignatureError(''); setIsAiLoading(true); setAiMessage('');
+        setTimeout(() => {
+          const shuffled = [...principesPedagogiques].sort(() => 0.5 - Math.random());
+          const nbSuggestions = Math.floor(Math.random() * 3) + 1;
+          const suggestions = shuffled.slice(0, nbSuggestions);
+          const newExplanations = {};
+          suggestions.forEach(principe => {
+            const contextAddition = `\nAu vu de votre thématique "${formData.thematique}" et de votre format en ${formData.modalites.join(' et ')}, ce principe prend tout son sens pour structurer l'apprentissage.`;
+            newExplanations[principe] = mockExplanations[principe] + contextAddition;
+          });
+          setFormData(prev => ({ ...prev, signaturePedagogique: suggestions }));
+          setAiExplanations(newExplanations);
+          setAiMessage(`Analyse de votre proposition terminée. Voici les principes pédagogiques les plus pertinents et leur justification :`);
+          setIsAiLoading(false);
+        }, 1500);
+      };
+
+      const handleAiSuggestPG = () => {
+        setIsAiPgLoading(true); setAiPgMessage('');
+        setTimeout(() => {
+          const orientations = Object.keys(orientationsData);
+          let selectedOrientation = orientations[Math.floor(Math.random() * orientations.length)];
+          const textToAnalyze = (formData.thematique + " " + formData.intitule).toLowerCase();
+          if (textToAnalyze.includes('numérique') || textToAnalyze.includes('digital')) selectedOrientation = "19. Transition numérique";
+          else if (textToAnalyze.includes('évalu')) selectedOrientation = "15. Évaluation au service des apprentissages";
+          else if (textToAnalyze.includes('citoyen') || textToAnalyze.includes('débat')) selectedOrientation = "16. Dimension démocratique et citoyenne";
+          else if (textToAnalyze.includes('inclusion') || textToAnalyze.includes('besoin')) selectedOrientation = "10. École inclusive";
+          else if (textToAnalyze.includes('harcèlement') || textToAnalyze.includes('climat') || textToAnalyze.includes('soi')) selectedOrientation = "18. Climat scolaire positif";
+          
+          const intitules = orientationsData[selectedOrientation];
+          let selectedIntitule = intitules[Math.floor(Math.random() * intitules.length)];
+          if (textToAnalyze.includes('soi')) selectedIntitule = "118. Outils de connaissance de soi et des autres";
+
+          setFormData(prev => ({ ...prev, orientationProgGeneral: selectedOrientation, intituleProgGeneral: selectedIntitule }));
+          setAiPgMessage(`En analysant votre demande, j'ai identifié l'orientation et l'intitulé du Programme Général les plus adéquats.`);
+          setIsAiPgLoading(false);
+        }, 1500);
+      };
+
+      const handleAiSuggestOp = () => {
+        if (!formData.objectifsOp.trim()) {
+          alert("Veuillez d'abord écrire quelques idées d'objectifs opérationnels avant de demander à l'IA de les reformuler.");
+          return;
+        }
+        setOriginalObjectifsOp(formData.objectifsOp);
+        setIsAiOpLoading(true);
+        setTimeout(() => {
+          const reformulated = `À l'issue de cette formation, les participants seront capables de :\n\n• S'approprier et mettre en œuvre les concepts liés à : ${formData.objectifsOp.substring(0, 40).trim()}...\n• Inscrire leur pratique dans l'ancrage réseau du SeGEC et la signature pédagogique de l'IFEC.\n• Développer une posture réflexive pour transposer ces acquis dans leur réalité de terrain.\n• Évaluer l'impact de ces nouvelles compétences au sein de leur établissement.`;
+          setFormData(prev => ({ ...prev, objectifsOp: reformulated }));
+          setIsAiOpLoading(false);
+        }, 1500);
+      };
+
+      const handleRevertOp = () => {
+        setFormData(prev => ({ ...prev, objectifsOp: originalObjectifsOp }));
+        setOriginalObjectifsOp(''); 
+      };
+
+      const handleAiSuggestPedago = () => {
+        if (!formData.objectifsPedago.trim()) {
+          alert("Veuillez d'abord écrire vos idées d'objectifs pédagogiques avant de demander à l'IA de les reformuler.");
+          return;
+        }
+        setOriginalObjectifsPedago(formData.objectifsPedago);
+        setIsAiPedagoLoading(true);
+        setTimeout(() => {
+          const reformulated = `Pour atteindre les compétences visées, les objectifs pédagogiques de cette formation s'articuleront autour des axes suivants :\n\n• Favoriser une démarche d'appropriation active des concepts : ${formData.objectifsPedago.substring(0, 35).trim()}...\n• Mettre en œuvre une méthodologie collaborative ancrée dans les réalités de terrain des participants.\n• Déployer des outils d'intelligence collective en adéquation avec la signature pédagogique de l'IFEC.\n• Accompagner les participants dans le transfert de ces apprentissages vers leur pratique professionnelle.`;
+          setFormData(prev => ({ ...prev, objectifsPedago: reformulated }));
+          setIsAiPedagoLoading(false);
+        }, 1500);
+      };
+
+      const handleRevertPedago = () => {
+        setFormData(prev => ({ ...prev, objectifsPedago: originalObjectifsPedago }));
+        setOriginalObjectifsPedago(''); 
+      };
+
+      const handleAiSuggestDeroulement = () => {
+        if (!formData.deroulement.trim()) {
+          alert("Veuillez d'abord écrire quelques idées sur le déroulement et la méthodologie avant de demander à l'IA de les reformuler.");
+          return;
+        }
+        setOriginalDeroulement(formData.deroulement);
+        setIsAiDeroulementLoading(true);
+        setDeroulementProposals([]);
+        setTimeout(() => {
+          const baseText = formData.deroulement.substring(0, 50).trim();
+          const proposals = [
+            {
+              title: "🛠️ Orienté Terrain & Pratique",
+              text: `Méthodologie active et participative s'appuyant directement sur les réalités du terrain. Le déroulement alternera apports théoriques brefs et ateliers pratiques (${baseText}...), favorisant ainsi le transfert immédiat des compétences dans les classes et l'échange de bonnes pratiques entre pairs.`
+            },
+            {
+              title: "🤝 Orienté 'Signature IFEC & Réseau'",
+              text: `En parfaite résonance avec la signature pédagogique de l'IFEC et l'ancrage réseau du SeGEC, cette formation privilégiera la co-construction et l'intelligence collective. La méthodologie s'articulera autour de : ${baseText}... Une posture réflexive sera encouragée tout au long du processus d'apprentissage.`
+            },
+            {
+              title: "🔄 Itératif & Évolutif",
+              text: `Le déroulement se veut progressif, inductif et adapté aux besoins spécifiques des participants. À partir des concepts clés abordés (${baseText}...), nous mettrons en place une démarche itérative : observation, expérimentation en sous-groupes, et retours réflexifs pour consolider les apprentissages.`
+            }
+          ];
+          setDeroulementProposals(proposals);
+          setIsAiDeroulementLoading(false);
+        }, 2000);
+      };
+
+      const handleSelectDeroulementProposal = (text) => {
+        setFormData(prev => ({ ...prev, deroulement: text }));
+        setDeroulementProposals([]); 
+      };
+
+      const handleRevertDeroulement = () => {
+        setFormData(prev => ({ ...prev, deroulement: originalDeroulement }));
+        setOriginalDeroulement(''); 
+        setDeroulementProposals([]);
+      };
+
+      const handleAiSuggestDesc = () => {
+        if (!formData.descriptifCatalogue.trim()) {
+          alert("Veuillez d'abord rédiger une première ébauche de votre descriptif avant de demander à l'IA de l'améliorer.");
+          return;
+        }
+        setOriginalDesc(formData.descriptifCatalogue);
+        setIsAiDescLoading(true);
+        setDescProposals([]);
+        setTimeout(() => {
+          const baseText = formData.descriptifCatalogue.substring(0, 60).trim();
+          const proposals = [
+            {
+              title: "🚀 Punchy & Engageant",
+              text: `Vous cherchez à dynamiser vos pratiques ? Cette formation est faite pour vous ! Plongez au cœur de l'action et découvrez comment repenser votre approche quotidienne. Rejoignez-nous pour expérimenter des outils concrets, échanger avec vos pairs et repartir avec des solutions clés en main pour booster l'apprentissage de vos élèves ! (${baseText}...)`
+            },
+            {
+              title: "📖 Structuré & Clair",
+              text: `Cette formation propose un accompagnement structuré pour répondre aux défis actuels de l'enseignement. Dans un premier temps, nous analyserons les concepts clés de notre thématique. Ensuite, par le biais d'ateliers pratiques, chaque participant sera amené à construire des séquences adaptées à sa réalité de classe, favorisant ainsi un transfert immédiat des compétences.`
+            },
+            {
+              title: "🤝 Orienté 'Signature IFEC'",
+              text: `Ancrée dans la réalité de votre terrain, cette formation privilégie l'intelligence collective et la co-construction. En s'appuyant sur des données probantes et les orientations du SeGEC, nous construirons ensemble un espace d'analyse de vos pratiques. L'objectif : vous outiller concrètement pour faire évoluer votre posture professionnelle dans un climat de confiance et de collaboration.`
+            }
+          ];
+          setDescProposals(proposals);
+          setIsAiDescLoading(false);
+        }, 2000);
+      };
+
+      const handleSelectDescProposal = (text) => {
+        setFormData(prev => ({ ...prev, descriptifCatalogue: text }));
+        setDescProposals([]);
+      };
+
+      const handleRevertDesc = () => {
+        setFormData(prev => ({ ...prev, descriptifCatalogue: originalDesc }));
+        setOriginalDesc(''); 
+        setDescProposals([]);
+      };
+
+      const handleAiSuggestContent = () => {
+        if (!formData.contenuCatalogue.trim()) {
+          alert("Veuillez d'abord rédiger une première ébauche du contenu avant de demander à l'IA de l'améliorer.");
+          return;
+        }
+        setOriginalContent(formData.contenuCatalogue);
+        setIsAiContentLoading(true);
+        setContentProposals([]);
+        setTimeout(() => {
+          const baseText = formData.contenuCatalogue.substring(0, 40).trim();
+          const proposals = [
+            {
+              title: "🎯 Focus Action & Pratique",
+              text: `Plongez dans un programme 100% concret ! Au menu : des outils pratiques, des études de cas inspirantes et des mises en situation directes. Voici ce que nous aborderons : ${baseText}... Une occasion unique d'enrichir votre boîte à outils pédagogique et d'interagir avec d'autres passionnés !`
+            },
+            {
+              title: "🧩 Structuré & Progressif",
+              text: `Le contenu de cette formation est pensé pour un apprentissage pas-à-pas :\n• Introduction aux fondamentaux de la thématique.\n• Exploration des dispositifs et outils associés (${baseText}…).\n• Ateliers d'appropriation en sous-groupes.\n• Synthèse et élaboration d'un plan d'action individuel pour votre classe/école.`
+            },
+            {
+              title: "🤝 ADN 'SeGEC & IFEC'",
+              text: `Conçu en totale cohérence avec les orientations de l'enseignement catholique, ce contenu vous propose d'explorer : ${baseText}... Nous privilégierons les méthodes collaboratives, l'analyse réflexive de nos pratiques et l'ancrage direct avec vos défis quotidiens, reflétant ainsi pleinement la signature pédagogique de l'IFEC.`
+            }
+          ];
+          setContentProposals(proposals);
+          setIsAiContentLoading(false);
+        }, 2000);
+      };
+
+      const handleSelectContentProposal = (text) => {
+        setFormData(prev => ({ ...prev, contenuCatalogue: text }));
+        setContentProposals([]);
+      };
+
+      const handleRevertContent = () => {
+        setFormData(prev => ({ ...prev, contenuCatalogue: originalContent }));
+        setOriginalContent(''); 
+        setContentProposals([]);
+      };
+
+      return (
+        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-6 md:p-10">
+          <div className="flex items-center gap-4 mb-12 border-b border-slate-100 pb-6">
+            <button onClick={onCancel} className="text-slate-500 hover:text-[#5855A5] transition-colors bg-slate-100 hover:bg-[#5855A5]/10 p-3 rounded-full">
+              <i className="fa-solid fa-arrow-left text-xl"></i>
+            </button>
+            <h2 className="text-3xl font-extrabold text-slate-800 tracking-tight">
+              {initialData ? 'Modifier la proposition' : 'Nouvelle proposition de formation'}
+            </h2>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-12">
+            
+            {/* SECTION 1 */}
+            <section className="space-y-6">
+              <h3 className="text-xl font-bold text-white bg-[#5855A5] px-6 py-4 rounded-xl shadow-sm">
+                1. Informations générales
+              </h3>
+              <div className="bg-[#5855A5]/5 border border-[#5855A5]/20 rounded-xl p-6 md:p-8 space-y-8 shadow-inner">
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Nom</label><input type="text" name="nom" value={formData.nom} onChange={handleChange} required className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Prénom</label><input type="text" name="prenom" value={formData.prenom} onChange={handleChange} required className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Téléphone</label><input type="tel" name="telephone" value={formData.telephone} onChange={handleChange} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Adresse e-mail</label><input type="email" name="email" value={formData.email} onChange={handleChange} required className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                </div>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Thématique principale</label><input type="text" name="thematique" value={formData.thematique} onChange={handleChange} required className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Intitulé de la formation</label><input type="text" name="intitule" value={formData.intitule} onChange={handleChange} required className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-3">Je suis ...</label>
+                  <div className="flex flex-wrap gap-4">
+                    {['Formateur', 'CSA', 'Responsable de secteur', 'Autre'].map(statut => (
+                      <label key={statut} className="flex items-center gap-3 cursor-pointer bg-white border border-slate-200 px-4 py-2 rounded-lg hover:border-[#5855A5]/30 transition-colors shadow-sm">
+                        <input type="radio" name="statutAuteur" value={statut} checked={formData.statutAuteur === statut} onChange={handleChange} className="text-[#5855A5] focus:ring-[#5855A5] w-4 h-4" />
+                        <span className="text-slate-700 font-medium">{statut}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-3">Période souhaitée (plusieurs choix possibles)</label>
+                  <div className="flex flex-wrap gap-4">
+                    {periodeOptions.map(per => (
+                      <label key={per} className="flex items-center gap-3 cursor-pointer bg-white px-4 py-2 rounded-lg border border-slate-200 shadow-sm hover:border-[#5855A5]/30 transition-colors">
+                        <input type="checkbox" name="periode" value={per} checked={Array.isArray(formData.periode) && formData.periode.includes(per)} onChange={handleChange} className="text-[#5855A5] focus:ring-[#5855A5] rounded w-4 h-4" />
+                        <span className="text-sm font-medium text-slate-700">{per}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 2 */}
+            <section className="space-y-6">
+              <h3 className="text-xl font-bold text-white bg-[#37C2A9] px-6 py-4 rounded-xl shadow-sm">
+                2. Modalités d'organisation
+              </h3>
+              <div className="bg-[#37C2A9]/5 border border-[#37C2A9]/20 rounded-xl p-6 md:p-8 space-y-8 shadow-inner">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-3">Modalité(s) de formation (plusieurs choix possibles)</label>
+                  <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {modaliteOptions.map(mod => (
+                      <label key={mod} className="flex items-start gap-3 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 shadow-sm hover:border-[#37C2A9]/40 transition-colors">
+                        <input type="checkbox" name="modalites" value={mod} checked={Array.isArray(formData.modalites) && formData.modalites.includes(mod)} onChange={handleChange} className="mt-0.5 text-[#37C2A9] focus:ring-[#37C2A9] rounded w-4 h-4" />
+                        <span className="text-sm font-medium text-slate-700 leading-tight">{mod}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Veuillez apporter quelques précisions (si nécessaire)</label>
+                  <textarea name="precisionsModalites" value={formData.precisionsModalites} onChange={handleChange} rows={3} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#37C2A9] focus:ring-[#37C2A9] p-4 border text-slate-700 bg-white" placeholder="Précisez ici les détails liés à vos choix de modalités..."></textarea>
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 3 */}
+            <section className="space-y-6 relative">
+              <h3 className="text-xl font-bold text-white bg-[#A6245F] px-6 py-4 rounded-xl shadow-sm flex items-center justify-between">
+                <span>3. Spécificités de l'organisme</span>
+                <span className="bg-white/20 text-white text-xs px-3 py-1 rounded-full font-medium tracking-wide border border-white/30 shadow-sm backdrop-blur-sm">Assisté par l'IA</span>
+              </h3>
+              <div className="bg-[#A6245F]/5 border border-[#A6245F]/20 rounded-xl p-6 md:p-8 space-y-10 shadow-inner">
+                <div className="space-y-4">
+                  <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4 border-b border-[#A6245F]/20 pb-4">
+                    <div>
+                      <label className="block text-base font-bold text-[#A6245F] mb-2">Lien(s) avec notre signature pédagogique</label>
+                      <a href="Signature pédagogique IFEC v 24.09.25 (1).pdf" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm bg-white text-[#A6245F] border border-[#A6245F]/30 hover:bg-[#A6245F]/10 px-4 py-2 rounded-lg transition-colors font-medium shadow-sm">
+                        <i className="fa-regular fa-file-pdf text-lg"></i> Document de référence (PDF)
+                      </a>
+                    </div>
+                    <button type="button" onClick={handleAiSuggestSignature} disabled={isAiLoading} className="flex-shrink-0 flex items-center gap-2 text-sm bg-[#A6245F] text-white hover:bg-[#A6245F]/90 px-5 py-2.5 rounded-lg transition-colors font-medium shadow-md">
+                      {isAiLoading ? <i className="fa-solid fa-circle-notch fa-spin text-lg"></i> : <i className="fa-solid fa-wand-magic-sparkles text-lg"></i>} Suggérer (Assistant IA)
+                    </button>
+                  </div>
+                  {aiSignatureError && (
+                    <div className="bg-[#FDD10C]/20 border-l-4 border-[#FDD10C] p-4 text-slate-800 rounded-r-lg flex items-start gap-3 shadow-sm">
+                      <i className="fa-solid fa-circle-info mt-0.5 text-[#FDD10C]"></i><p className="font-medium">{aiSignatureError}</p>
+                    </div>
+                  )}
+                  {aiMessage && (
+                    <div className="bg-white border-l-4 border-[#A6245F] p-4 text-slate-800 rounded-r-lg flex items-start gap-3 shadow-sm">
+                      <i className="fa-solid fa-wand-magic-sparkles mt-0.5 text-[#A6245F]"></i><p className="font-medium leading-relaxed">{aiMessage}</p>
+                    </div>
+                  )}
+                  {Object.keys(aiExplanations).length > 0 ? (
+                    <div className="space-y-4 bg-white p-6 rounded-xl border border-[#A6245F]/20 shadow-sm">
+                      {Object.keys(aiExplanations).map(principe => (
+                        <label key={principe} className="flex items-start gap-4 p-4 bg-[#A6245F]/5 rounded-xl border border-[#A6245F]/10 cursor-pointer hover:bg-[#A6245F]/10 transition-all shadow-sm">
+                          <input type="checkbox" name="signaturePedagogique" value={principe} checked={Array.isArray(formData.signaturePedagogique) && formData.signaturePedagogique.includes(principe)} onChange={handleChange} className="mt-1 text-[#A6245F] focus:ring-[#A6245F] rounded w-5 h-5" />
+                          <div><span className="text-base font-extrabold text-[#A6245F] block mb-1">{principe}</span><span className="text-sm text-slate-700 leading-relaxed block">{aiExplanations[principe]}</span></div>
+                        </label>
+                      ))}
+                      <div className="pt-3 text-right"><button type="button" onClick={() => setAiExplanations({})} className="text-sm font-medium text-slate-500 hover:text-[#A6245F] underline transition-colors">Afficher tous les principes manuellement</button></div>
+                    </div>
+                  ) : (
+                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 bg-white p-6 rounded-xl border border-[#A6245F]/20 shadow-sm">
+                      {principesPedagogiques.map(principe => (
+                        <label key={principe} className="flex items-center gap-3 cursor-pointer p-2 hover:bg-[#A6245F]/5 rounded-lg transition-colors">
+                          <input type="checkbox" name="signaturePedagogique" value={principe} checked={Array.isArray(formData.signaturePedagogique) && formData.signaturePedagogique.includes(principe)} onChange={handleChange} className="text-[#A6245F] focus:ring-[#A6245F] rounded w-5 h-5" />
+                          <span className="text-sm font-bold text-slate-700">{principe}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="h-px bg-[#A6245F]/20 w-full my-6"></div>
+                <div>
+                  <label className="block text-base font-bold text-[#A6245F] mb-4">Mon dispositif concerne les pôles</label>
+                  <div className="flex flex-wrap gap-4 md:gap-6">
+                    {["Exclusivement", "Non", "Pour l'enseignement et les pôles"].map(opt => (
+                      <label key={opt} className="flex items-center gap-3 cursor-pointer bg-white px-6 py-3 rounded-lg border border-[#A6245F]/20 shadow-sm hover:border-[#A6245F]/50 transition-colors">
+                        <input type="radio" name="concernePoles" value={opt} checked={formData.concernePoles === opt} onChange={handleChange} className="text-[#A6245F] focus:ring-[#A6245F] w-5 h-5" />
+                        <span className="text-slate-800 font-medium">{opt}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="h-px bg-[#A6245F]/20 w-full my-6"></div>
+                <div className="space-y-6">
+                  <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-4">
+                    <div>
+                      <h4 className="text-base font-bold text-[#A6245F] mb-2">Alignement au Programme Général (138 intitulés)</h4>
+                      <a href="PG IFEC et POLE   V 18.08.25.pdf" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm bg-white text-[#A6245F] border border-[#A6245F]/30 hover:bg-[#A6245F]/10 px-4 py-2 rounded-lg transition-colors font-medium shadow-sm mb-3">
+                        <i className="fa-regular fa-file-pdf text-lg"></i> Programme Général (PDF)
+                      </a>
+                      <p className="text-sm text-slate-600">L'assistant IA est là pour vous aider si vous hésitez sur le choix de l'orientation et de l'intitulé. <br className="hidden md:block"/><span className="font-medium text-[#A6245F]">Veillez à bien remplir la Thématique et l'Intitulé de la formation (Section 1) avant de le lancer.</span></p>
+                    </div>
+                    <button type="button" onClick={handleAiSuggestPG} disabled={isAiPgLoading} className="flex-shrink-0 flex items-center gap-2 text-sm bg-[#A6245F] text-white hover:bg-[#A6245F]/90 px-5 py-2.5 rounded-lg transition-colors font-medium shadow-md">
+                      {isAiPgLoading ? <i className="fa-solid fa-circle-notch fa-spin text-lg"></i> : <i className="fa-solid fa-wand-magic-sparkles text-lg"></i>} Suggérer (Assistant IA)
+                    </button>
+                  </div>
+                  {aiPgMessage && (
+                    <div className="bg-white border-l-4 border-[#A6245F] p-4 text-slate-800 rounded-r-lg shadow-sm flex items-start gap-3">
+                      <i className="fa-solid fa-wand-magic-sparkles mt-0.5 text-[#A6245F]"></i><p className="font-medium leading-relaxed">{aiPgMessage}</p>
+                    </div>
+                  )}
+                  <div className="grid md:grid-cols-2 gap-6 bg-white p-6 rounded-xl border border-[#A6245F]/20 shadow-sm">
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-2">Orientation du Programme Général (19 points)</label>
+                      <select name="orientationProgGeneral" value={formData.orientationProgGeneral} onChange={handleChange} className="w-full rounded-lg border-slate-300 p-3 border focus:border-[#A6245F] focus:ring-[#A6245F] bg-white shadow-sm">
+                        <option value="">Sélectionnez une orientation...</option>
+                        {Object.keys(orientationsData).map(ori => <option key={ori} value={ori}>{ori}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-bold text-slate-700 mb-2">Intitulé en lien avec l'orientation</label>
+                      <select name="intituleProgGeneral" value={formData.intituleProgGeneral} onChange={handleChange} disabled={!formData.orientationProgGeneral} className="w-full rounded-lg border-slate-300 p-3 border focus:border-[#A6245F] focus:ring-[#A6245F] bg-white shadow-sm disabled:bg-slate-50 disabled:text-slate-400">
+                        <option value="">{formData.orientationProgGeneral ? "Sélectionnez un intitulé..." : "Sélectionnez d'abord l'orientation"}</option>
+                        {formData.orientationProgGeneral && orientationsData[formData.orientationProgGeneral].map(intitule => <option key={intitule} value={intitule}>{intitule}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  {formData.intituleProgGeneral && (
+                    <div className="mt-6 p-6 bg-[#A6245F]/10 border border-[#A6245F]/30 text-slate-800 rounded-xl shadow-sm">
+                      <div className="flex items-center gap-3 mb-4 border-b border-[#A6245F]/20 pb-3">
+                        <i className="fa-solid fa-circle-info text-xl text-[#A6245F]"></i><h5 className="text-base font-bold tracking-wide text-[#A6245F]">Objectifs génériques liés à cet intitulé :</h5>
+                      </div>
+                      <div className="text-sm whitespace-pre-wrap pl-2 leading-relaxed font-medium">{intitulesDetailsData[formData.intituleProgGeneral] || "Les objectifs spécifiques détaillés pour cet intitulé seront chargés depuis la base de données..."}</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 4 */}
+            <section className="space-y-6">
+              <h3 className="text-xl font-bold text-slate-900 bg-[#FDD10C] px-6 py-4 rounded-xl shadow-sm">
+                4. Pédagogie et Déroulement
+              </h3>
+              <div className="bg-[#FDD10C]/10 border border-[#FDD10C]/30 rounded-xl p-6 md:p-8 space-y-8 shadow-inner">
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Objectifs opérationnels (compétences à acquérir)</label>
+                    <textarea name="objectifsOp" value={formData.objectifsOp} onChange={handleChange} rows={4} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#FDD10C] focus:ring-[#FDD10C] p-4 border text-slate-700 bg-white"></textarea>
+                    <div className="flex flex-wrap gap-4 mt-2">
+                      <button type="button" onClick={handleAiSuggestOp} disabled={isAiOpLoading} className="text-sm flex items-center gap-2 font-medium text-slate-500 hover:text-amber-600 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:border-amber-300">
+                        {isAiOpLoading ? <i className="fa-solid fa-circle-notch fa-spin text-amber-500"></i> : <i className="fa-solid fa-wand-magic-sparkles text-amber-500"></i>} Reformuler en liste à puces (IA)
+                      </button>
+                      {originalObjectifsOp && (
+                        <button type="button" onClick={handleRevertOp} className="text-sm flex items-center gap-2 font-medium text-slate-500 hover:text-slate-800 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:border-slate-400">
+                          <i className="fa-solid fa-rotate-left"></i> Revenir à mon texte original
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Objectifs pédagogiques</label>
+                    <textarea name="objectifsPedago" value={formData.objectifsPedago} onChange={handleChange} rows={4} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#FDD10C] focus:ring-[#FDD10C] p-4 border text-slate-700 bg-white"></textarea>
+                    <div className="flex flex-wrap gap-4 mt-2">
+                      <button type="button" onClick={handleAiSuggestPedago} disabled={isAiPedagoLoading} className="text-sm flex items-center gap-2 font-medium text-slate-500 hover:text-amber-600 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:border-amber-300">
+                        {isAiPedagoLoading ? <i className="fa-solid fa-circle-notch fa-spin text-amber-500"></i> : <i className="fa-solid fa-wand-magic-sparkles text-amber-500"></i>} Reformuler en objectifs (IA)
+                      </button>
+                      {originalObjectifsPedago && (
+                        <button type="button" onClick={handleRevertPedago} className="text-sm flex items-center gap-2 font-medium text-slate-500 hover:text-slate-800 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:border-slate-400">
+                          <i className="fa-solid fa-rotate-left"></i> Revenir à mon texte original
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="w-full">
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">Déroulement de la formation (méthodologie)</label>
+                  <textarea name="deroulement" value={formData.deroulement} onChange={handleChange} rows={4} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#FDD10C] focus:ring-[#FDD10C] p-4 border text-slate-700 bg-white"></textarea>
+                  
+                  <div className="flex flex-wrap gap-4 mt-2">
+                    <button type="button" onClick={handleAiSuggestDeroulement} disabled={isAiDeroulementLoading} className="text-sm flex items-center gap-2 font-medium text-slate-500 hover:text-amber-600 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:border-amber-300">
+                      {isAiDeroulementLoading ? <i className="fa-solid fa-circle-notch fa-spin text-amber-500"></i> : <i className="fa-solid fa-wand-magic-sparkles text-amber-500"></i>} Reformuler la méthodologie (IA)
+                    </button>
+                    {originalDeroulement && (
+                      <button type="button" onClick={handleRevertDeroulement} className="text-sm flex items-center gap-2 font-medium text-slate-500 hover:text-slate-800 transition-colors bg-white px-3 py-1.5 rounded-lg border border-slate-200 shadow-sm hover:border-slate-400">
+                        <i className="fa-solid fa-rotate-left"></i> Revenir à mon texte original
+                      </button>
+                    )}
+                  </div>
+
+                  {deroulementProposals.length > 0 && (
+                    <div className="mt-6 space-y-4">
+                      <p className="text-sm font-bold text-amber-600 flex items-center gap-2">
+                        <i className="fa-solid fa-robot"></i> Voici 3 propositions pour votre méthodologie. Cliquez sur celle que vous préférez :
+                      </p>
+                      <div className="grid gap-4 md:grid-cols-3">
+                        {deroulementProposals.map((prop, idx) => (
+                          <div 
+                            key={idx} 
+                            onClick={() => handleSelectDeroulementProposal(prop.text)}
+                            className="bg-white border border-amber-300 hover:border-amber-500 p-4 rounded-xl cursor-pointer hover:shadow-md transition-all group"
+                          >
+                            <h4 className="text-sm font-bold text-slate-800 mb-2 group-hover:text-amber-600 transition-colors">{prop.title}</h4>
+                            <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">{prop.text}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Transfert des acquis</label><textarea name="transfertAcquis" value={formData.transfertAcquis} onChange={handleChange} rows={3} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#FDD10C] focus:ring-[#FDD10C] p-4 border text-slate-700 bg-white"></textarea></div>
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Moments réflexifs prévus</label><textarea name="momentsReflexifs" value={formData.momentsReflexifs} onChange={handleChange} rows={3} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#FDD10C] focus:ring-[#FDD10C] p-4 border text-slate-700 bg-white"></textarea></div>
+                </div>
+                <div><label className="block text-sm font-semibold text-slate-700 mb-2">Modalités d'évaluation de l'acquisition des contenus</label><textarea name="modalitesEvaluation" value={formData.modalitesEvaluation} onChange={handleChange} rows={3} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#FDD10C] focus:ring-[#FDD10C] p-4 border text-slate-700 bg-white"></textarea></div>
+                <div><label className="block text-sm font-semibold text-slate-700 mb-2">Références scientifiques</label><textarea name="references" value={formData.references} onChange={handleChange} rows={3} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#FDD10C] focus:ring-[#FDD10C] p-4 border text-slate-700 bg-white" placeholder="Auteurs, ouvrages, articles..."></textarea></div>
+              </div>
+            </section>
+
+            {/* SECTION 5 */}
+            <section className="space-y-6">
+              <h3 className="text-xl font-bold text-white bg-[#109D4C] px-6 py-4 rounded-xl shadow-sm">
+                5. Informations pour le Catalogue
+              </h3>
+              <div className="bg-[#109D4C]/5 border border-[#109D4C]/20 rounded-xl p-6 md:p-8 space-y-8 shadow-inner">
+                <div className="grid md:grid-cols-2 gap-6">
+                  
+                  <div className="flex flex-col">
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Descriptif de votre dispositif (pour catalogue)</label>
+                    <textarea name="descriptifCatalogue" value={formData.descriptifCatalogue} onChange={handleChange} rows={5} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#109D4C] focus:ring-[#109D4C] p-4 border text-slate-700 bg-white"></textarea>
+                    
+                    <div className="flex flex-wrap gap-4 mt-3">
+                      <button type="button" onClick={handleAiSuggestDesc} disabled={isAiDescLoading} className="text-sm flex items-center gap-2 font-medium text-white hover:bg-[#109D4C]/90 transition-colors bg-[#109D4C] px-4 py-2 rounded-lg shadow-sm">
+                        {isAiDescLoading ? <i className="fa-solid fa-circle-notch fa-spin"></i> : <i className="fa-solid fa-wand-magic-sparkles"></i>} Améliorer le descriptif (IA)
+                      </button>
+                      
+                      {originalDesc && (
+                        <button type="button" onClick={handleRevertDesc} className="text-sm flex items-center gap-2 font-medium text-slate-600 hover:text-slate-900 transition-colors bg-white px-4 py-2 rounded-lg border border-slate-300 shadow-sm hover:border-slate-400">
+                          <i className="fa-solid fa-rotate-left"></i> Revenir à mon texte original
+                        </button>
+                      )}
+                    </div>
+
+                    {descProposals.length > 0 && (
+                      <div className="mt-6 space-y-4">
+                        <p className="text-sm font-bold text-[#109D4C] flex items-center gap-2">
+                          <i className="fa-solid fa-robot"></i> Voici 3 propositions. Cliquez sur celle que vous préférez :
+                        </p>
+                        <div className="grid gap-4">
+                          {descProposals.map((prop, idx) => (
+                            <div 
+                              key={idx} 
+                              onClick={() => handleSelectDescProposal(prop.text)}
+                              className="bg-white border border-[#109D4C]/30 hover:border-[#109D4C] p-4 rounded-xl cursor-pointer hover:shadow-md transition-all group"
+                            >
+                              <h4 className="text-sm font-bold text-slate-800 mb-2 group-hover:text-[#109D4C] transition-colors">{prop.title}</h4>
+                              <p className="text-sm text-slate-600 leading-relaxed">{prop.text}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col">
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Contenu de la formation (pour catalogue)</label>
+                    <textarea name="contenuCatalogue" value={formData.contenuCatalogue} onChange={handleChange} rows={5} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#109D4C] focus:ring-[#109D4C] p-4 border text-slate-700 bg-white"></textarea>
+                    
+                    <div className="flex flex-wrap gap-4 mt-3">
+                      <button type="button" onClick={handleAiSuggestContent} disabled={isAiContentLoading} className="text-sm flex items-center gap-2 font-medium text-white hover:bg-[#109D4C]/90 transition-colors bg-[#109D4C] px-4 py-2 rounded-lg shadow-sm">
+                        {isAiContentLoading ? <i className="fa-solid fa-circle-notch fa-spin"></i> : <i className="fa-solid fa-wand-magic-sparkles"></i>} Améliorer le contenu (IA)
+                      </button>
+                      
+                      {originalContent && (
+                        <button type="button" onClick={handleRevertContent} className="text-sm flex items-center gap-2 font-medium text-slate-600 hover:text-slate-900 transition-colors bg-white px-4 py-2 rounded-lg border border-slate-300 shadow-sm hover:border-slate-400">
+                          <i className="fa-solid fa-rotate-left"></i> Revenir à mon texte original
+                        </button>
+                      )}
+                    </div>
+
+                    {contentProposals.length > 0 && (
+                      <div className="mt-6 space-y-4">
+                        <p className="text-sm font-bold text-[#109D4C] flex items-center gap-2">
+                          <i className="fa-solid fa-robot"></i> Voici 3 propositions. Cliquez sur celle que vous préférez :
+                        </p>
+                        <div className="grid gap-4">
+                          {contentProposals.map((prop, idx) => (
+                            <div 
+                              key={idx} 
+                              onClick={() => handleSelectContentProposal(prop.text)}
+                              className="bg-white border border-[#109D4C]/30 hover:border-[#109D4C] p-4 rounded-xl cursor-pointer hover:shadow-md transition-all group"
+                            >
+                              <h4 className="text-sm font-bold text-slate-800 mb-2 group-hover:text-[#109D4C] transition-colors">{prop.title}</h4>
+                              <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-wrap">{prop.text}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  
+                </div>
+              </div>
+            </section>
+
+            {/* SECTION 6 */}
+            <section className="space-y-6 relative">
+              <h3 className="text-xl font-bold text-white bg-gradient-to-r from-[#5855A5] to-[#37C2A9] px-6 py-4 rounded-xl shadow-sm">
+                6. Public et Organisation Pratique
+              </h3>
+              <div className="bg-gradient-to-br from-[#5855A5]/5 to-[#37C2A9]/5 border border-[#5855A5]/20 rounded-xl p-6 md:p-8 space-y-8 shadow-inner">
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Destiné pour l'enseignement</label>
+                    <select name="typeEnseignement" value={formData.typeEnseignement} onChange={handleChange} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white">
+                      <option value="">Sélectionnez...</option>
+                      <option value="Ordinaire">Ordinaire</option>
+                      <option value="Spécialisé">Spécialisé</option>
+                      <option value="Les deux">Les deux (Ordinaire et Spécialisé)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Niveau d'enseignement</label>
+                    <select name="niveauEnseignement" value={formData.niveauEnseignement} onChange={handleChange} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white">
+                      <option value="">Sélectionnez...</option>
+                      <option value="Fondamental">Fondamental</option>
+                      <option value="Secondaire">Secondaire</option>
+                      <option value="Fondamental et secondaire">Fondamental et secondaire</option>
+                      <option value="Interniveaux (CPMS, PO, EPA...)">Interniveaux (CPMS, PO, EPA...)</option>
+                      <option value="Tous les niveaux">Tous les niveaux</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Public cible</label><input type="text" name="publicCible" value={formData.publicCible} onChange={handleChange} placeholder="Ex: enseignants, directions, CSA, formateurs..." className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-3">Le public cible travaille dans l'enseignement catholique</label>
+                    <div className="flex gap-4">
+                      {['Oui', 'Non', 'Partiellement'].map(opt => (
+                        <label key={opt} className="flex items-center gap-3 cursor-pointer bg-white border border-slate-200 px-4 py-2 rounded-lg shadow-sm hover:border-[#5855A5]/30 transition-colors">
+                          <input type="radio" name="travailleEnseignementCatholique" value={opt} checked={formData.travailleEnseignementCatholique === opt} onChange={handleChange} className="text-[#5855A5] focus:ring-[#5855A5] w-4 h-4" />
+                          <span className="text-slate-700 font-medium">{opt}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div><label className="block text-sm font-semibold text-slate-700 mb-2">Prérequis nécessaires</label><textarea name="prerequis" value={formData.prerequis} onChange={handleChange} rows={2} placeholder="Ex: Avoir suivi la formation de base... (Laissez vide si aucun)" className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-4 border text-slate-700 bg-white"></textarea></div>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-3">Besoin</label>
+                    <div className="flex gap-4">
+                      {['Collectif', 'Individuel'].map(opt => (
+                        <label key={opt} className="flex items-center gap-3 cursor-pointer bg-white border border-slate-200 px-4 py-2 rounded-lg shadow-sm hover:border-[#5855A5]/30 transition-colors">
+                          <input type="radio" name="typeBesoin" value={opt} checked={formData.typeBesoin === opt} onChange={handleChange} className="text-[#5855A5] focus:ring-[#5855A5] w-4 h-4" />
+                          <span className="text-slate-700 font-medium">{opt}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Type de dispositif</label>
+                    <select name="typeDispositif" value={formData.typeDispositif} onChange={handleChange} className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white">
+                      <option value="">Sélectionnez...</option>
+                      <option value="Présentiel">Présentiel</option>
+                      <option value="Distanciel">Distanciel</option>
+                      <option value="Hybride">Hybride</option>
+                      <option value="E-learning">E-learning</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="grid md:grid-cols-3 gap-6">
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-2">Nombre de participants</label>
+                    <div className="flex gap-3">
+                      <input type="number" name="nbParticipantsMin" value={formData.nbParticipantsMin} onChange={handleChange} placeholder="Min" title="Minimum" className="w-1/3 rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border text-center bg-white" />
+                      <input type="number" name="nbParticipantsOpt" value={formData.nbParticipantsOpt} onChange={handleChange} placeholder="Opt." title="Optimum" className="w-1/3 rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border text-center bg-white" />
+                      <input type="number" name="nbParticipantsMax" value={formData.nbParticipantsMax} onChange={handleChange} placeholder="Max" title="Maximum" className="w-1/3 rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border text-center bg-white" />
+                    </div>
+                  </div>
+                  <div><label className="block text-sm font-semibold text-slate-700 mb-2">Format temporel (en jour)</label><input type="number" step="0.5" name="formatTemporel" value={formData.formatTemporel} onChange={handleChange} placeholder="Ex: 0.5, 1, 2..." className="w-full rounded-lg border-slate-300 shadow-sm focus:border-[#5855A5] focus:ring-[#5855A5] p-3 border bg-white" /></div>
+                  <div>
+                    <label className="block text-sm font-semibold text-slate-700 mb-3">Intervention financière de l'IFEC</label>
+                    <div className="flex gap-4">
+                      {['Oui', 'Non'].map(opt => (
+                        <label key={opt} className="flex items-center gap-3 cursor-pointer bg-white border border-slate-200 px-4 py-2 rounded-lg shadow-sm hover:border-[#5855A5]/30 transition-colors">
+                          <input type="radio" name="interventionFinanciere" value={opt} checked={formData.interventionFinanciere === opt} onChange={handleChange} className="text-[#5855A5] focus:ring-[#5855A5] w-4 h-4" />
+                          <span className="text-slate-700 font-medium">{opt}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div className="flex justify-end gap-6 pt-10 border-t-2 border-slate-100 mt-12">
+              <button type="button" onClick={onCancel} className="px-8 py-3 border border-slate-300 rounded-xl text-slate-600 hover:bg-slate-50 hover:text-[#A6245F] transition-colors font-bold text-lg">Annuler</button>
+              <button type="submit" className="flex items-center gap-3 px-8 py-3 bg-[#5855A5] rounded-xl text-white hover:bg-[#5855A5]/90 transition-colors font-bold text-lg shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                <i className="fa-solid fa-floppy-disk text-xl"></i> {initialData ? 'Mettre à jour la proposition' : 'Enregistrer la proposition'}
+              </button>
+            </div>
+          </form>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
